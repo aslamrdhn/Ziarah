@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, lazy, Suspense } from 'react';
 import {
   RotateCcw,
   Copy,
@@ -16,6 +16,10 @@ import { useSiteCopy } from '../lib/siteCopy';
 import { useSites } from '../context/SiteContext';
 import { getEffectiveSiteDoaKhusus } from '../lib/siteLogistics';
 import { PRAYER_SECTIONS } from '../data/bacaanZiarahData';
+
+const ZiarahStoryReel = lazy(() =>
+  import('../components/ZiarahStoryReel').then((m) => ({ default: m.ZiarahStoryReel }))
+);
 
 const STORAGE_KEY = 'ziarah_panduan_prefs_v1';
 
@@ -866,6 +870,13 @@ export const BacaanZiarah: React.FC = () => {
               </article>
             );
           })}
+        </div>
+
+        {/* 5 Slide Hikmah Ziarah & Adab Sunnah */}
+        <div id="hikmah-ziarah-reel" className="scroll-mt-20 pt-4">
+          <Suspense fallback={<div className="min-h-[320px]" />}>
+            <ZiarahStoryReel />
+          </Suspense>
         </div>
 
         {/* =====================================================================

@@ -275,9 +275,11 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
     : null;
 
   const handleCopyAccount = () => {
-    navigator.clipboard.writeText(
-      bankSettings.accountNumber.replace(/[^0-9]/g, '') || bankSettings.accountNumber
-    );
+    navigator.clipboard
+      ?.writeText(
+        bankSettings.accountNumber.replace(/[^0-9]/g, '') || bankSettings.accountNumber
+      )
+      ?.catch(() => {});
     setCopiedBank(true);
     setTimeout(() => setCopiedBank(false), 2000);
   };

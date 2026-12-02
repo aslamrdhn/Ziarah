@@ -16,7 +16,9 @@ import {
   AlertCircle,
   Heart,
   Download,
-  Share2
+  Share2,
+  ChevronDown,
+  ExternalLink
 } from 'lucide-react';
 import { auth, db, handleFirestoreError, OperationType, getRemainingSubmissionCooldown, recordSubmissionCooldown } from '../lib/firebase';
 import { collection, doc, onSnapshot, query, where, limit } from 'firebase/firestore';
@@ -39,9 +41,12 @@ import { downloadBlobFile, shareOrDownloadFile } from '../lib/directDownload';
 import {
   DEFAULT_DONATION_TIERS,
   DEFAULT_WHATSAPP_TEMPLATE,
+  DEFAULT_CURATOR_INTRO_NOTE,
   type DonationTier,
   normalizeDonationTiers,
   normalizeWhatsappNumber,
+  normalizeWhatsappChannelUrl,
+  normalizeCuratorIntroNote,
   buildWhatsappConfirmUrl,
 } from '../lib/infaqConfig';
 
@@ -72,7 +77,7 @@ export const DEFAULT_INFAQ_PROGRAMS: InfaqProgramItem[] = [
     title: 'Infaq Operasional & Pemeliharaan Digital Arsip Auliya Nusantara',
     desc: 'Infaq Operasional & Pemeliharaan Digital untuk perawatan server ensiklopedia sejarah, domain, penyimpanan foto cagar budaya, verifikasi sanad keilmuan, serta penyebaran riwayat para Wali dan Ulama Nusantara.',
     iconName: 'Database',
-    color: 'from-emerald-600 to-brand-900',
+    color: 'from-emerald-600 to-emerald-900',
     tag: 'Infaq Operasional Utama',
   },
   {
@@ -139,6 +144,8 @@ interface InfaqSettings {
   donationTiers: DonationTier[];
   whatsappConfirmNumber: string;
   whatsappMessageTemplate: string;
+  whatsappChannelUrl: string;
+  curatorIntroNote: string;
 }
 
 const DEFAULT_INFAQ_SETTINGS: InfaqSettings = {
@@ -151,6 +158,8 @@ const DEFAULT_INFAQ_SETTINGS: InfaqSettings = {
   donationTiers: DEFAULT_DONATION_TIERS,
   whatsappConfirmNumber: '',
   whatsappMessageTemplate: DEFAULT_WHATSAPP_TEMPLATE,
+  whatsappChannelUrl: '',
+  curatorIntroNote: DEFAULT_CURATOR_INTRO_NOTE,
 };
 
 const ICON_MAP = {
@@ -191,6 +200,7 @@ export const InfaqDigital: React.FC = () => {
 
   const [isAnonim, setIsAnonim] = useState<boolean>(false);
   const [showOnPublicWall, setShowOnPublicWall] = useState<boolean>(false);
+  const [showOptionalProofPanel, setShowOptionalProofPanel] = useState<boolean>(false);
   const [doaHajat, setDoaHajat] = useState<string>('');
   const [paymentMethod, setPaymentMethod] = useState<'QRIS' | 'Transfer Bank'>('QRIS');
   const [senderAccount, setSenderAccount] = useState<string>('');
@@ -321,6 +331,7 @@ export const InfaqDigital: React.FC = () => {
     );
     setDoaHajat(cleanPrayer);
     setMunajatWallText(cleanPrayer);
+    setShowOptionalProofPanel(true);
     if (!personalRecipientName.trim()) {
       setIsAnonim(true);
     } else if (!munajatWallName.trim()) {
@@ -396,6 +407,8 @@ export const InfaqDigital: React.FC = () => {
               typeof d.whatsappMessageTemplate === 'string' && d.whatsappMessageTemplate.trim()
                 ? d.whatsappMessageTemplate.trim()
                 : DEFAULT_WHATSAPP_TEMPLATE,
+            whatsappChannelUrl: normalizeWhatsappChannelUrl(d.whatsappChannelUrl),
+            curatorIntroNote: normalizeCuratorIntroNote(d.curatorIntroNote),
           }));
         }
       }
@@ -424,6 +437,8 @@ export const InfaqDigital: React.FC = () => {
             donationTiers: loadedTiers,
             whatsappConfirmNumber: loadedWaNumber,
             whatsappMessageTemplate: loadedWaTemplate,
+            whatsappChannelUrl: normalizeWhatsappChannelUrl(data.whatsappChannelUrl),
+            curatorIntroNote: normalizeCuratorIntroNote(data.curatorIntroNote),
           });
           setNominal((prev) => {
             if (loadedTiers.some((t) => t.amount === prev)) return prev;
@@ -487,7 +502,7 @@ export const InfaqDigital: React.FC = () => {
     DEFAULT_DONATION_TIERS[0];
 
   const handleCopy = (text: string, id: string) => {
-    navigator.clipboard.writeText(text.replace(/[^0-9]/g, '') || text);
+    navigator.clipboard?.writeText(text.replace(/[^0-9]/g, '') || text)?.catch(() => {});
     setCopiedAccount(id);
     setTimeout(() => setCopiedAccount(null), 2500);
   };
@@ -657,7 +672,7 @@ export const InfaqDigital: React.FC = () => {
       >
         <div className="relative z-10 flex flex-col md:flex-row md:items-end justify-between gap-6">
           <div className="max-w-2xl">
-            <div className="inline-flex items-center space-x-2 bg-white/10 border border-white/15 px-3.5 py-1.5 rounded-full text-[#6EE7B7] text-xs font-semibold mb-4">
+            <div className="inline-flex items-center space-x-2 bg-white/10 border border-white/15 px-3.5 py-1.5 rounded-full text-slate-300 text-xs font-semibold mb-4">
               <HeartHandshake className="w-4 h-4" />
               <span>Infaq Operasional &amp; Pemeliharaan Digital</span>
             </div>
@@ -676,13 +691,60 @@ export const InfaqDigital: React.FC = () => {
           </div>
           {recentDonations.length > 0 && (
             <div className="bg-white/10 backdrop-blur-md border border-white/15 rounded-2xl p-4 shrink-0 min-w-[200px]">
-              <p className="text-[11px] uppercase tracking-wider text-[#6EE7B7] font-bold mb-1">Total Infaq (50 Konfirmasi Terakhir)</p>
+              <p className="text-[11px] uppercase tracking-wider text-slate-300 font-bold mb-1">Total Infaq (50 Konfirmasi Terakhir)</p>
               <p style={{ color: '#F5F5F7' }} className="text-xl sm:text-2xl font-serif font-black">Rp {totalTerkumpul.toLocaleString('id-ID')}</p>
               <p style={{ color: '#D2D2D7' }} className="text-[11px] mt-0.5">Dari {recentDonations.length} konfirmasi munfiq / peziarah</p>
             </div>
           )}
         </div>
       </motion.div>
+
+      {/* Kartu Kepercayaan: Siapa di Balik Ziarah Nusantara */}
+      <div className="mb-8 rounded-3xl bg-[#FAF8F5] border border-stone-200/90 p-5 sm:p-7 shadow-2xs">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-5">
+          <div className="space-y-2 max-w-3xl">
+            <span className="inline-block text-[11px] font-bold uppercase tracking-widest text-emerald-800">
+              Siapa di Balik Ziarah Nusantara
+            </span>
+            <h2 className="font-serif text-lg sm:text-xl font-bold text-stone-900">
+              Dirawat Secara Mandiri, Terbuka &amp; Tanpa Paywall Ibadah
+            </h2>
+            <p className="text-xs sm:text-sm text-stone-700 leading-relaxed">
+              {infaqSettings.curatorIntroNote}
+            </p>
+            <p className="text-[11px] sm:text-xs text-stone-500">
+              Rekening Operasional Resmi: <strong className="text-stone-800">{infaqSettings.bankName} {infaqSettings.accountNumber}</strong> a.n. <strong className="text-stone-800">{infaqSettings.accountHolder}</strong>
+            </p>
+          </div>
+
+          <div className="flex flex-col sm:flex-row md:flex-col gap-2.5 shrink-0">
+            {infaqSettings.whatsappChannelUrl ? (
+              <a
+                href={infaqSettings.whatsappChannelUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-4 py-2.5 rounded-xl bg-[#064E3B] hover:bg-emerald-950 text-white text-xs font-semibold transition-colors inline-flex items-center justify-center gap-2"
+              >
+                <span>Saluran WhatsApp Ziarah Nusantara</span>
+                <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+              </a>
+            ) : (
+              <Link
+                to="/lingkar-doa"
+                className="px-4 py-2.5 rounded-xl bg-[#064E3B] hover:bg-emerald-950 text-white text-xs font-semibold transition-colors inline-flex items-center justify-center gap-2"
+              >
+                <span>Gabung Lingkar Doa Jumat Malam →</span>
+              </Link>
+            )}
+            <Link
+              to="/kurasi"
+              className="px-4 py-2 rounded-xl bg-white hover:bg-stone-100 text-stone-700 border border-stone-200 text-xs font-medium transition-colors text-center"
+            >
+              Standar Sanad &amp; Metodologi Sejarah →
+            </Link>
+          </div>
+        </div>
+      </div>
 
       <div id="panel-infaq-dukungan" className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 scroll-mt-24">
         {/* Kolom Kiri: Form Pilihan */}
@@ -907,62 +969,6 @@ export const InfaqDigital: React.FC = () => {
               </div>
             )}
           </div>
-
-
-          {/* 4. Data Peziarah / Titip Doa & Hajat */}
-          <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/90 shadow-xs space-y-4">
-            <h2 className="text-sm sm:text-base font-bold text-slate-900 mb-1 flex items-center">
-              <span className="w-6 h-6 rounded-xl bg-emerald-100 text-emerald-800 text-xs font-black flex items-center justify-center mr-2.5">4</span>
-              Titip Doa / Hajat Anda (Opsional)
-            </h2>
-            
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1.5">Nama Munfiq / Peziarah</label>
-              <input
-                type="text"
-                maxLength={100}
-                disabled={isAnonim}
-                placeholder={isAnonim ? "Hamba Allah" : "Nama Anda (opsional)"}
-                value={donorName}
-                onChange={(e) => setDonorName(e.target.value)}
-                className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 disabled:opacity-50"
-              />
-              <label className="inline-flex items-center mt-2 cursor-pointer text-xs text-slate-600 select-none">
-                <input
-                  type="checkbox"
-                  checked={isAnonim}
-                  onChange={(e) => setIsAnonim(e.target.checked)}
-                  className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 mr-2"
-                />
-                Tampilkan sebagai &quot;Hamba Allah&quot; pada ticker publik &amp; Dinding Munajat
-              </label>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1.5">
-                Titip Doa / Hajat Anda <span className="text-slate-400 font-normal">(Maks. 200 karakter — opsional)</span>
-              </label>
-              <textarea
-                rows={2}
-                maxLength={200}
-                placeholder={copy.doaHajatPlaceholder}
-                value={doaHajat}
-                onChange={(e) => setDoaHajat(e.target.value)}
-                className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 resize-none"
-              />
-              <label className="inline-flex items-start mt-2 cursor-pointer text-xs text-slate-600 select-none">
-                <input
-                  type="checkbox"
-                  checked={showOnPublicWall}
-                  onChange={(e) => setShowOnPublicWall(e.target.checked)}
-                  className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 mr-2 mt-0.5"
-                />
-                <span>
-                  Tampilkan nama &amp; doa saya di Dinding Munajat publik setelah diverifikasi kurator
-                </span>
-              </label>
-            </div>
-          </div>
         </div>
 
         {/* Kolom Kanan: Rincian & Metode Pembayaran */}
@@ -1011,7 +1017,7 @@ export const InfaqDigital: React.FC = () => {
 
             {/* Metode QRIS Resmi Ziarah Nusantara atau Mode Transfer Rekening Bank */}
             {!isCustomBankMode ? (
-              <div className="mb-5">
+              <div className="mb-4 space-y-2.5">
                 <QrisPaymentCard
                   qrisPayload={infaqSettings.qrisPayload}
                   selectedAmount={selectedTier.amount}
@@ -1019,6 +1025,9 @@ export const InfaqDigital: React.FC = () => {
                   customTierQrisPayload={selectedTier.customQrisPayload}
                   customTierQrisImageUrl={selectedTier.customQrisImageUrl}
                 />
+                <div className="p-3 rounded-2xl bg-emerald-50/75 border border-emerald-200 text-xs text-emerald-950 leading-relaxed">
+                  <strong>Untuk infaq sukarela biasa, Anda cukup memindai QRIS di atas — tidak wajib mengunggah bukti transfer.</strong>
+                </div>
               </div>
             ) : (
               <div className="mb-4 p-3.5 rounded-2xl bg-[#FAF8F5] border border-stone-200/90 text-xs text-stone-800 leading-relaxed">
@@ -1027,7 +1036,7 @@ export const InfaqDigital: React.FC = () => {
             )}
 
             {/* Transfer Manual Rekening Bank */}
-            <div className="mb-5 text-xs">
+            <div className="mb-4 text-xs">
               <p className="font-semibold text-slate-700 mb-2">
                 {isCustomBankMode ? 'Rekening Resmi Transfer Infaq:' : 'Transfer Manual Rekening Bank:'}
               </p>
@@ -1087,62 +1096,128 @@ export const InfaqDigital: React.FC = () => {
               )}
             </div>
 
-            {/* Wajib Unggah Bukti Transfer */}
-            <div className="mb-4">
-              <TransferProofUploadField
-                paymentMethod={paymentMethod}
-                onPaymentMethodChange={setPaymentMethod}
-                senderAccount={senderAccount}
-                onSenderAccountChange={setSenderAccount}
-                receipt={receipt}
-                onReceiptChange={setReceipt}
-                agreedToAkad={agreedToAkad}
-                onAgreedToAkadChange={setAgreedToAkad}
-                isAnonymous={isAnonim}
-                onIsAnonymousChange={setIsAnonim}
-                accentColor="emerald"
-                requiredForUnlock
-              />
-            </div>
+            {/* Bagian Opsional Collapsible: Unggah Bukti & Titip Doa di Dinding Munajat */}
+            <div className="border-t border-slate-200/80 pt-3">
+              <button
+                type="button"
+                aria-expanded={showOptionalProofPanel}
+                onClick={() => setShowOptionalProofPanel((prev) => !prev)}
+                className="w-full py-2.5 px-3.5 rounded-2xl bg-[#FAF8F5] hover:bg-stone-100 border border-stone-200/90 text-left flex items-center justify-between gap-2 cursor-pointer transition-colors"
+              >
+                <span className="text-xs font-semibold text-stone-800 leading-snug">
+                  Ingin menitipkan doa di Dinding Munajat atau mengirim konfirmasi bukti? (Opsional)
+                </span>
+                <ChevronDown
+                  className={`w-4 h-4 text-stone-500 shrink-0 transition-transform duration-200 ${
+                    showOptionalProofPanel ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
 
-            {submitError && (
-              <div className="mb-4 p-3 bg-rose-50 border border-rose-200 rounded-xl flex items-start gap-2 text-rose-800 text-xs">
-                <AlertCircle className="w-4 h-4 shrink-0 text-rose-600 mt-0.5" />
-                <span>{submitError}</span>
+              <div className={showOptionalProofPanel ? 'mt-4 space-y-4' : 'hidden'}>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1.5">Nama Munfiq / Peziarah</label>
+                  <input
+                    type="text"
+                    maxLength={100}
+                    disabled={isAnonim}
+                    placeholder={isAnonim ? "Hamba Allah" : "Nama Anda (opsional)"}
+                    value={donorName}
+                    onChange={(e) => setDonorName(e.target.value)}
+                    className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 disabled:opacity-50"
+                  />
+                  <label className="inline-flex items-center mt-2 cursor-pointer text-xs text-slate-600 select-none">
+                    <input
+                      type="checkbox"
+                      checked={isAnonim}
+                      onChange={(e) => setIsAnonim(e.target.checked)}
+                      className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 mr-2"
+                    />
+                    Tampilkan sebagai &quot;Hamba Allah&quot; pada ticker publik &amp; Dinding Munajat
+                  </label>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1.5">
+                    Titip Doa / Hajat Anda <span className="text-slate-400 font-normal">(Maks. 200 karakter — opsional)</span>
+                  </label>
+                  <textarea
+                    rows={2}
+                    maxLength={200}
+                    placeholder={copy.doaHajatPlaceholder}
+                    value={doaHajat}
+                    onChange={(e) => setDoaHajat(e.target.value)}
+                    className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 resize-none"
+                  />
+                  <label className="inline-flex items-start mt-2 cursor-pointer text-xs text-slate-600 select-none">
+                    <input
+                      type="checkbox"
+                      checked={showOnPublicWall}
+                      onChange={(e) => setShowOnPublicWall(e.target.checked)}
+                      className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 mr-2 mt-0.5"
+                    />
+                    <span>
+                      Tampilkan nama &amp; doa saya di Dinding Munajat publik setelah diverifikasi kurator
+                    </span>
+                  </label>
+                </div>
+
+                <div>
+                  <TransferProofUploadField
+                    paymentMethod={paymentMethod}
+                    onPaymentMethodChange={setPaymentMethod}
+                    senderAccount={senderAccount}
+                    onSenderAccountChange={setSenderAccount}
+                    receipt={receipt}
+                    onReceiptChange={setReceipt}
+                    agreedToAkad={agreedToAkad}
+                    onAgreedToAkadChange={setAgreedToAkad}
+                    isAnonymous={isAnonim}
+                    onIsAnonymousChange={setIsAnonim}
+                    accentColor="emerald"
+                    requiredForUnlock
+                  />
+                </div>
+
+                {submitError && (
+                  <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl flex items-start gap-2 text-rose-800 text-xs">
+                    <AlertCircle className="w-4 h-4 shrink-0 text-rose-600 mt-0.5" />
+                    <span>{submitError}</span>
+                  </div>
+                )}
+
+                {/* Tombol Catat Doa & Infaq di Website */}
+                <motion.button
+                  whileHover={isProofComplete ? { scale: 1.015 } : {}}
+                  whileTap={isProofComplete ? { scale: 0.97 } : {}}
+                  transition={{ type: "spring", stiffness: 400, damping: 20 }}
+                  onClick={handleBayar}
+                  disabled={!agreedToAkad || !receipt || isSubmitting || currentAmount < MIN_DONATION_AMOUNT}
+                  className={`w-full py-3.5 font-bold rounded-2xl text-xs sm:text-sm transition-all shadow-md flex items-center justify-center gap-2 ${
+                    currentAmount < MIN_DONATION_AMOUNT || !isProofComplete
+                      ? 'bg-slate-200 text-slate-500 cursor-not-allowed'
+                      : 'bg-[#064E3B] hover:bg-emerald-950 text-white shadow-emerald-950/10 border border-emerald-600/30 cursor-pointer'
+                  }`}
+                >
+                  {isSubmitting ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>Mengunggah &amp; Mencatat Munajat...</span>
+                    </>
+                  ) : !isProofComplete ? (
+                    <>
+                      <Lock className="w-4 h-4" />
+                      <span>Unggah Bukti Transfer Terlebih Dahulu</span>
+                    </>
+                  ) : (
+                    <>
+                      <CheckCircle2 className="w-4 h-4" />
+                      <span>Kirim Bukti Infaq &amp; Catat Munajat</span>
+                    </>
+                  )}
+                </motion.button>
               </div>
-            )}
-
-            {/* Tombol Catat Doa & Infaq di Website */}
-            <motion.button
-              whileHover={isProofComplete ? { scale: 1.015 } : {}}
-              whileTap={isProofComplete ? { scale: 0.97 } : {}}
-              transition={{ type: "spring", stiffness: 400, damping: 20 }}
-              onClick={handleBayar}
-              disabled={!agreedToAkad || !receipt || isSubmitting || currentAmount < MIN_DONATION_AMOUNT}
-              className={`w-full py-3.5 font-bold rounded-2xl text-xs sm:text-sm transition-all shadow-md flex items-center justify-center gap-2 ${
-                currentAmount < MIN_DONATION_AMOUNT || !isProofComplete
-                  ? 'bg-slate-200 text-slate-500 cursor-not-allowed'
-                  : 'bg-gradient-to-r from-emerald-700 via-emerald-800 to-brand-900 hover:from-emerald-800 hover:to-brand-950 text-white shadow-emerald-950/10 border border-emerald-600/30 cursor-pointer'
-              }`}
-            >
-
-              {isSubmitting ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Mengunggah &amp; Mencatat Munajat...</span>
-                </>
-              ) : !isProofComplete ? (
-                <>
-                  <Lock className="w-4 h-4" />
-                  <span>Unggah Bukti Transfer Terlebih Dahulu</span>
-                </>
-              ) : (
-                <>
-                  <CheckCircle2 className="w-4 h-4" />
-                  <span>Kirim Bukti Infaq &amp; Buka Seluruh Khazanah</span>
-                </>
-              )}
-            </motion.button>
+            </div>
           </div>
         </div>
       </div>

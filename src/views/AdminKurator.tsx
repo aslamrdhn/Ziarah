@@ -47,9 +47,12 @@ import { sanitizePlainText, sanitizeMultilineText, sanitizeHttpUrl } from '../li
 import {
   DEFAULT_DONATION_TIERS,
   DEFAULT_WHATSAPP_TEMPLATE,
+  DEFAULT_CURATOR_INTRO_NOTE,
   type DonationTier,
   normalizeDonationTiers,
   normalizeWhatsappNumber,
+  normalizeWhatsappChannelUrl,
+  normalizeCuratorIntroNote,
   buildWhatsappConfirmUrl,
 } from '../lib/infaqConfig';
 import {
@@ -174,6 +177,8 @@ export const AdminKurator: React.FC = () => {
   const [donationTiers, setDonationTiers] = useState<DonationTier[]>(DEFAULT_DONATION_TIERS);
   const [whatsappConfirmNumber, setWhatsappConfirmNumber] = useState('');
   const [whatsappMessageTemplate, setWhatsappMessageTemplate] = useState(DEFAULT_WHATSAPP_TEMPLATE);
+  const [whatsappChannelUrl, setWhatsappChannelUrl] = useState('');
+  const [curatorIntroNote, setCuratorIntroNote] = useState(DEFAULT_CURATOR_INTRO_NOTE);
   const [previewTierIndex, setPreviewTierIndex] = useState(0);
   const [customDomain, setCustomDomain] = useState('ziarahnusantara.my.id');
   const [copiedDnsKey, setCopiedDnsKey] = useState<string | null>(null);
@@ -482,6 +487,12 @@ export const AdminKurator: React.FC = () => {
           if (d.whatsappConfirmNumber !== undefined) setWhatsappConfirmNumber(normalizeWhatsappNumber(d.whatsappConfirmNumber));
           if (typeof d.whatsappMessageTemplate === 'string' && d.whatsappMessageTemplate.trim()) {
             setWhatsappMessageTemplate(d.whatsappMessageTemplate.trim());
+          }
+          if (d.whatsappChannelUrl !== undefined) {
+            setWhatsappChannelUrl(normalizeWhatsappChannelUrl(d.whatsappChannelUrl));
+          }
+          if (d.curatorIntroNote !== undefined) {
+            setCuratorIntroNote(normalizeCuratorIntroNote(d.curatorIntroNote));
           }
           if (d.customDomain !== undefined) setCustomDomain(d.customDomain);
           if (Array.isArray(d.programs) && d.programs.length > 0) {
@@ -950,7 +961,7 @@ export const AdminKurator: React.FC = () => {
 
   const handleCopyDnsValue = (key: string, val: string) => {
     if (typeof navigator !== 'undefined' && navigator.clipboard) {
-      navigator.clipboard.writeText(val).catch(() => {});
+      navigator.clipboard?.writeText(val)?.catch(() => {});
       setCopiedDnsKey(key);
       setTimeout(() => setCopiedDnsKey(null), 2000);
     }
@@ -974,6 +985,8 @@ export const AdminKurator: React.FC = () => {
     const normalizedWaNumber = normalizeWhatsappNumber(whatsappConfirmNumber);
     const cleanedWaTemplate =
       (whatsappMessageTemplate || '').trim().slice(0, 1000) || DEFAULT_WHATSAPP_TEMPLATE;
+    const normalizedChannelUrl = normalizeWhatsappChannelUrl(whatsappChannelUrl);
+    const cleanedCuratorIntro = normalizeCuratorIntroNote(curatorIntroNote);
 
     const payload = {
       bankName: bankName.trim().slice(0, 100),
@@ -984,6 +997,8 @@ export const AdminKurator: React.FC = () => {
       donationTiers: normalizedTiers,
       whatsappConfirmNumber: normalizedWaNumber,
       whatsappMessageTemplate: cleanedWaTemplate,
+      whatsappChannelUrl: normalizedChannelUrl,
+      curatorIntroNote: cleanedCuratorIntro,
       customDomain: cleanedDomain,
       programs: infaqPrograms,
       rubrikGate: activeRubrikGate,
@@ -1007,8 +1022,10 @@ export const AdminKurator: React.FC = () => {
       setDonationTiers(normalizedTiers);
       setWhatsappConfirmNumber(normalizedWaNumber);
       setWhatsappMessageTemplate(cleanedWaTemplate);
+      setWhatsappChannelUrl(normalizedChannelUrl);
+      setCuratorIntroNote(cleanedCuratorIntro);
       setCustomDomain(cleanedDomain);
-      setSettingsMsg('Berhasil menyimpan seluruh pengaturan Rubrik, Doa & Wirid, Program Kebaikan, Nominal Pasti QRIS, Konfirmasi WhatsApp, Rekening/QRIS, dan Custom Domain ke Firestore.');
+      setSettingsMsg('Berhasil menyimpan seluruh pengaturan Rubrik, Doa & Wirid, Program Kebaikan, Nominal Pasti QRIS, Konfirmasi & Saluran WhatsApp, Profil Pengelola, Rekening/QRIS, dan Custom Domain ke Firestore.');
     } catch (error: any) {
       setCustomDomain(cleanedDomain);
       setSettingsMsg('Gagal menyimpan ke Cloud Firestore: ' + error.message);
@@ -1073,6 +1090,12 @@ export const AdminKurator: React.FC = () => {
         if (d.whatsappConfirmNumber !== undefined) setWhatsappConfirmNumber(normalizeWhatsappNumber(d.whatsappConfirmNumber));
         if (typeof d.whatsappMessageTemplate === 'string' && d.whatsappMessageTemplate.trim()) {
           setWhatsappMessageTemplate(d.whatsappMessageTemplate.trim());
+        }
+        if (d.whatsappChannelUrl !== undefined) {
+          setWhatsappChannelUrl(normalizeWhatsappChannelUrl(d.whatsappChannelUrl));
+        }
+        if (d.curatorIntroNote !== undefined) {
+          setCuratorIntroNote(normalizeCuratorIntroNote(d.curatorIntroNote));
         }
         if (d.customDomain !== undefined) setCustomDomain(d.customDomain);
         if (Array.isArray(d.programs) && d.programs.length > 0) setInfaqPrograms(d.programs);
@@ -1383,6 +1406,8 @@ export const AdminKurator: React.FC = () => {
           donationTiers: normalizeDonationTiers(donationTiers),
           whatsappConfirmNumber: normalizeWhatsappNumber(whatsappConfirmNumber),
           whatsappMessageTemplate,
+          whatsappChannelUrl: normalizeWhatsappChannelUrl(whatsappChannelUrl),
+          curatorIntroNote: normalizeCuratorIntroNote(curatorIntroNote),
           customDomain,
           programs: infaqPrograms,
           rubrikGate,
@@ -1400,7 +1425,7 @@ export const AdminKurator: React.FC = () => {
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
-      URL.revokeObjectURL(url);
+      setTimeout(() => URL.revokeObjectURL(url), 30_000);
       setSettingsMsg('Berhasil mengunduh file Backup Konfigurasi (.json) lengkap!');
     } catch (err: any) {
       setSettingsMsg('Gagal mengekspor backup: ' + (err?.message || 'Error'));
@@ -1433,6 +1458,12 @@ export const AdminKurator: React.FC = () => {
         if (typeof inf.whatsappMessageTemplate === 'string' && inf.whatsappMessageTemplate.trim()) {
           setWhatsappMessageTemplate(inf.whatsappMessageTemplate.trim());
         }
+        if (inf.whatsappChannelUrl !== undefined) {
+          setWhatsappChannelUrl(normalizeWhatsappChannelUrl(inf.whatsappChannelUrl));
+        }
+        if (inf.curatorIntroNote !== undefined) {
+          setCuratorIntroNote(normalizeCuratorIntroNote(inf.curatorIntroNote));
+        }
         if (inf.customDomain) setCustomDomain(inf.customDomain);
         if (Array.isArray(inf.programs)) setInfaqPrograms(inf.programs);
         if (inf.rubrikGate) setRubrikGate(inf.rubrikGate);
@@ -1448,6 +1479,12 @@ export const AdminKurator: React.FC = () => {
               : {}),
             ...(inf.whatsappConfirmNumber !== undefined
               ? { whatsappConfirmNumber: normalizeWhatsappNumber(inf.whatsappConfirmNumber) }
+              : {}),
+            ...(inf.whatsappChannelUrl !== undefined
+              ? { whatsappChannelUrl: normalizeWhatsappChannelUrl(inf.whatsappChannelUrl) }
+              : {}),
+            ...(inf.curatorIntroNote !== undefined
+              ? { curatorIntroNote: normalizeCuratorIntroNote(inf.curatorIntroNote) }
               : {}),
             updatedAt: serverTimestamp(),
           },
@@ -2745,6 +2782,70 @@ export const AdminKurator: React.FC = () => {
                           })()}
                         </div>
                       </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Bagian A4: Saluran WhatsApp Resmi & Profil Pengelola ("Siapa di Balik Ziarah Nusantara") */}
+                <div className="bg-slate-50 p-5 rounded-2xl border border-slate-200 space-y-4">
+                  <div>
+                    <h3 className="font-bold text-slate-900 text-base">
+                      Saluran WhatsApp Resmi &amp; Profil Pengelola (Blok Kepercayaan)
+                    </h3>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      Ditampilkan pada <strong>Blok Kepercayaan Beranda (/)</strong> dan kartu <strong>&ldquo;Siapa di Balik Ziarah Nusantara&rdquo;</strong> di halaman <code className="bg-white px-1 rounded">/donasi</code>.
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-start">
+                    <div className="sm:col-span-5 space-y-1.5">
+                      <label className="block text-xs font-bold text-slate-700">
+                        URL Saluran WhatsApp Resmi (Wajib https://)
+                      </label>
+                      <input
+                        type="url"
+                        placeholder="https://whatsapp.com/channel/..."
+                        value={whatsappChannelUrl}
+                        onChange={(e) => setWhatsappChannelUrl(e.target.value)}
+                        className="w-full px-3.5 py-2 bg-white border border-slate-200 rounded-xl text-xs font-mono text-slate-900"
+                      />
+                      <p className="text-[11px] text-slate-500">
+                        Status Validasi:{' '}
+                        {normalizeWhatsappChannelUrl(whatsappChannelUrl) ? (
+                          <span className="text-emerald-800 font-semibold">
+                            Aktif ({normalizeWhatsappChannelUrl(whatsappChannelUrl)})
+                          </span>
+                        ) : (
+                          <span className="text-slate-600 font-medium">
+                            Kosong / Belum Diisi (Beranda otomatis menampilkan tautan Lingkar Doa &amp; Infaq)
+                          </span>
+                        )}
+                      </p>
+                    </div>
+
+                    <div className="sm:col-span-7 space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <label className="block text-xs font-bold text-slate-700">
+                          Catatan Singkat Pengelola (&ldquo;Siapa di Balik Ziarah Nusantara&rdquo;)
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() => setCuratorIntroNote(DEFAULT_CURATOR_INTRO_NOTE)}
+                          className="px-2.5 py-1 bg-white hover:bg-slate-100 border border-slate-200 rounded-lg text-[11px] font-bold text-slate-700 cursor-pointer"
+                        >
+                          Reset Catatan Default
+                        </button>
+                      </div>
+                      <textarea
+                        rows={3}
+                        maxLength={600}
+                        value={curatorIntroNote}
+                        onChange={(e) => setCuratorIntroNote(e.target.value)}
+                        className="w-full px-3.5 py-2 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 leading-relaxed"
+                      />
+                      <p className="text-[11px] text-slate-500">
+                        Ditampilkan secara terbuka dan hangat di halaman <code className="bg-white px-1 rounded">/donasi</code> dan bagian bawah beranda <code className="bg-white px-1 rounded">/</code>.
+                      </p>
                     </div>
                   </div>
                 </div>

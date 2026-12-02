@@ -31,6 +31,32 @@ export const DEFAULT_DONATION_TIERS: DonationTier[] = [
 export const DEFAULT_WHATSAPP_TEMPLATE =
   "Assalamu'alaikum Admin Ziarah Nusantara, saya {{nama}} ingin mengonfirmasi transfer infaq sebesar Rp {{nominal}} untuk program {{program}} ({{makam}}) ke rekening {{bank}} {{rekening}}. Berikut saya lampirkan bukti transfernya. Terima kasih.";
 
+export const DEFAULT_CURATOR_INTRO_NOTE =
+  'Ziarah Nusantara dibangun dan dirawat secara mandiri di Indonesia untuk menyediakan panduan doa ziarah kubur Arab–Latin gratis, pembuat Buku Yasin–Tahlil Kenangan A5, serta arsip sejarah 183 makam ulama di 34 provinsi yang memisahkan fakta rujukan dari riwayat tutur.';
+
+export function normalizeWhatsappChannelUrl(raw?: unknown): string {
+  if (typeof raw !== 'string') return '';
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 300) return '';
+  if (!/^https:\/\/[^\s<>"']+$/i.test(trimmed)) return '';
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'https:') return '';
+    return parsed.toString();
+  } catch {
+    return '';
+  }
+}
+
+export function normalizeCuratorIntroNote(raw?: unknown): string {
+  if (typeof raw !== 'string') return DEFAULT_CURATOR_INTRO_NOTE;
+  const cleaned = raw
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
+    .trim()
+    .slice(0, 600);
+  return cleaned || DEFAULT_CURATOR_INTRO_NOTE;
+}
+
 export interface ParsedInfaqConfig {
   bankName: string;
   accountNumber: string;
@@ -40,6 +66,8 @@ export interface ParsedInfaqConfig {
   donationTiers: DonationTier[];
   whatsappConfirmNumber: string;
   whatsappMessageTemplate: string;
+  whatsappChannelUrl: string;
+  curatorIntroNote: string;
 }
 
 export function parseFirestoreInfaqConfig(
@@ -76,6 +104,10 @@ export function parseFirestoreInfaqConfig(
     data.whatsappMessageTemplate.trim()
       ? data.whatsappMessageTemplate.trim()
       : DEFAULT_WHATSAPP_TEMPLATE;
+  const whatsappChannelUrl = normalizeWhatsappChannelUrl(
+    data.whatsappChannelUrl
+  );
+  const curatorIntroNote = normalizeCuratorIntroNote(data.curatorIntroNote);
 
   return {
     bankName,
@@ -86,6 +118,8 @@ export function parseFirestoreInfaqConfig(
     donationTiers,
     whatsappConfirmNumber,
     whatsappMessageTemplate,
+    whatsappChannelUrl,
+    curatorIntroNote,
   };
 }
 

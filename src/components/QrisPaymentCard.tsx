@@ -73,7 +73,7 @@ export const QrisPaymentCard: React.FC<QrisPaymentCardProps> = ({
   }, [activePayload]);
 
   const handleCopyPayload = () => {
-    navigator.clipboard.writeText(activePayload);
+    navigator.clipboard?.writeText(activePayload)?.catch(() => {});
     setCopiedPayload(true);
     setTimeout(() => setCopiedPayload(false), 2200);
   };

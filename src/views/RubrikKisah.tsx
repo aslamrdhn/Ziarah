@@ -459,7 +459,9 @@ export const RubrikKisah: React.FC<RubrikKisahProps> = ({
   };
 
   const handleCopyAccount = () => {
-    navigator.clipboard.writeText(bankDetails.accountNumber.replace(/[^0-9]/g, '') || bankDetails.accountNumber);
+    navigator.clipboard
+      ?.writeText(bankDetails.accountNumber.replace(/[^0-9]/g, '') || bankDetails.accountNumber)
+      ?.catch(() => {});
     setCopiedBank(true);
     setTimeout(() => setCopiedBank(false), 2000);
   };
@@ -584,8 +586,9 @@ export const RubrikKisah: React.FC<RubrikKisahProps> = ({
         <button
           type="button"
           onClick={() => {
-            onOpenKontribusi?.('karomah');
-            if (typeof window !== 'undefined') {
+            if (onOpenKontribusi) {
+              onOpenKontribusi('karomah');
+            } else if (typeof window !== 'undefined') {
               window.dispatchEvent(
                 new CustomEvent('open-contribution-modal', { detail: { tab: 'karomah' } })
               );

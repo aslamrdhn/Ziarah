@@ -2,10 +2,17 @@ import { describe, it, expect } from 'vitest';
 import {
   DEFAULT_DONATION_TIERS,
   DEFAULT_WHATSAPP_TEMPLATE,
+  DEFAULT_CURATOR_INTRO_NOTE,
   normalizeDonationTiers,
   normalizeWhatsappNumber,
+  normalizeWhatsappChannelUrl,
+  normalizeCuratorIntroNote,
   buildWhatsappConfirmUrl,
 } from '../infaqConfig';
+import {
+  shouldEnableClarity,
+  initDeferredClarity,
+} from '../analytics';
 import {
   MIN_DONATION_AMOUNT,
   OFFICIAL_QRIS_STATIC_PAYLOAD,
@@ -163,5 +170,74 @@ describe('infaqConfig & Locked Tier QRIS Configuration', () => {
     );
     expect(parseEmvTags(fallbackFromInvalidCustom).get('54')).toBe('20000');
     expect(parseQrisMerchantInfo(fallbackFromInvalidCustom).isValidCrc).toBe(true);
+  });
+
+  it('validates WhatsApp Channel URL strictly for https:// and normalizes curator intro note', () => {
+    expect(
+      normalizeWhatsappChannelUrl('https://whatsapp.com/channel/0029VaZiarahNusantara')
+    ).toBe('https://whatsapp.com/channel/0029VaZiarahNusantara');
+    expect(normalizeWhatsappChannelUrl('http://whatsapp.com/channel/123')).toBe('');
+    expect(normalizeWhatsappChannelUrl('javascript:alert(1)')).toBe('');
+    expect(normalizeWhatsappChannelUrl('')).toBe('');
+    expect(normalizeWhatsappChannelUrl(undefined)).toBe('');
+
+    expect(normalizeCuratorIntroNote('')).toBe(DEFAULT_CURATOR_INTRO_NOTE);
+    expect(normalizeCuratorIntroNote('   ')).toBe(DEFAULT_CURATOR_INTRO_NOTE);
+    expect(
+      normalizeCuratorIntroNote(
+        '  Ziarah Nusantara dikelola secara mandiri untuk merawat literatur ulama Nusantara.  '
+      )
+    ).toBe('Ziarah Nusantara dikelola secara mandiri untuk merawat literatur ulama Nusantara.');
+  });
+
+  it('verifies initDeferredClarity and shouldEnableClarity never load script when VITE_CLARITY_PROJECT_ID is empty or on /admin routes', () => {
+    expect(
+      shouldEnableClarity({
+        projectId: '',
+        pathname: '/',
+        hostname: 'ziarahnusantara.my.id',
+        isTestEnv: false,
+      }).enabled
+    ).toBe(false);
+
+    expect(
+      shouldEnableClarity({
+        projectId: 'clarity12345',
+        pathname: '/admin',
+        hostname: 'ziarahnusantara.my.id',
+        isTestEnv: false,
+      }).enabled
+    ).toBe(false);
+
+    expect(
+      shouldEnableClarity({
+        projectId: 'clarity12345',
+        pathname: '/kurator-admin',
+        hostname: 'ziarahnusantara.my.id',
+        isTestEnv: false,
+      }).enabled
+    ).toBe(false);
+
+    expect(
+      shouldEnableClarity({
+        projectId: 'clarity12345',
+        pathname: '/',
+        hostname: 'localhost',
+        isTestEnv: false,
+      }).enabled
+    ).toBe(false);
+
+    expect(
+      shouldEnableClarity({
+        projectId: 'clarity12345',
+        pathname: '/',
+        hostname: 'ziarahnusantara.my.id',
+        isTestEnv: false,
+      }).enabled
+    ).toBe(true);
+
+    expect(initDeferredClarity({ projectId: '' })).toBe(false);
+    expect(initDeferredClarity({ projectId: 'clarity12345', pathname: '/admin' })).toBe(false);
+    expect(initDeferredClarity({ projectId: 'clarity12345', isTestEnv: true })).toBe(false);
   });
 });

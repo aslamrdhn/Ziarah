@@ -216,7 +216,6 @@ export const KontribusiModal: React.FC<KontribusiModalProps> = ({ isOpen, onClos
           <div className="bg-slate-50 border-b border-slate-200/80 px-6 py-5 flex items-start justify-between">
             <div>
               <div className="flex items-center space-x-2 text-emerald-800 text-xs font-bold mb-1.5 tracking-wider uppercase">
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
                 <span>KONTRIBUSI KOMUNITAS PEZIARAH</span>
               </div>
               <h2 id="kontribusi-modal-title" className="text-xl sm:text-2xl font-serif font-black text-slate-900 mb-1 tracking-tight">Usulkan Makam / Pembaruan Data</h2>
@@ -258,7 +257,7 @@ export const KontribusiModal: React.FC<KontribusiModalProps> = ({ isOpen, onClos
                   <button
                     type="button"
                     onClick={handleClose}
-                    className="px-6 py-2.5 bg-gradient-to-r from-emerald-700 to-brand-900 hover:from-emerald-800 hover:to-brand-950 text-white text-xs sm:text-sm font-bold rounded-xl transition-all shadow-xs cursor-pointer"
+                    className="px-6 py-2.5 bg-[#064E3B] hover:bg-emerald-950 text-white text-xs sm:text-sm font-bold rounded-xl transition-all shadow-xs cursor-pointer"
                   >
                     Selesai & Tutup
                   </button>
@@ -528,7 +527,7 @@ export const KontribusiModal: React.FC<KontribusiModalProps> = ({ isOpen, onClos
                       whileTap={{ scale: 0.95 }}
                       type="submit"
                       disabled={isSubmitting}
-                      className="px-5 py-2.5 text-xs sm:text-sm font-bold text-white bg-gradient-to-r from-emerald-700 to-brand-900 hover:from-emerald-800 hover:to-brand-950 rounded-xl flex items-center shadow-xs cursor-pointer disabled:opacity-50"
+                      className="px-5 py-2.5 text-xs sm:text-sm font-bold text-white bg-[#064E3B] hover:bg-emerald-950 rounded-xl flex items-center shadow-xs cursor-pointer disabled:opacity-50"
                     >
                       {isSubmitting ? (
                         <>

@@ -8,10 +8,10 @@ import {
   ArrowDown,
   BookOpen,
   Map as MapIcon,
-  Film,
+  ExternalLink,
 } from 'lucide-react';
 import type { ZiarahSite } from '../data/sites';
-import { ALL_PROVINCES, TOTAL_SITE_COUNT, TOTAL_SITES_COUNT, TOTAL_PROVINCES_COUNT } from '../lib/catalogMeta';
+import { ALL_PROVINCES, TOTAL_SITE_COUNT, TOTAL_PROVINCES_COUNT } from '../lib/catalogMeta';
 import { useSites } from '../context/SiteContext';
 import { Link } from 'react-router-dom';
 import { optimizeSiteImageUrl, getSiteImageSrcSet, handleOptimizedImageError } from '../lib/imageOptimizer';
@@ -24,14 +24,11 @@ import {
 } from '../lib/authenticSiteImages';
 import { getSitePath, getSiteSlug, getSiteDisplayHeading } from '../lib/siteSlugs';
 import { extractShortEra, getSiteBarokahHajat, getEffectiveSiteDoaKhusus } from '../lib/siteLogistics';
-import { useSiteCopy, formatDynamicHeroSubtitle } from '../lib/siteCopy';
-import { TasbihRingWidget } from '../components/TasbihRingWidget';
+import { useSiteCopy } from '../lib/siteCopy';
 import { stripMarkdownAsterisks } from '../lib/formatText';
 import { getHaulDisplay } from '../data/haulVerification';
-
-const ZiarahStoryReel = lazy(() =>
-  import('../components/ZiarahStoryReel').then((m) => ({ default: m.ZiarahStoryReel }))
-);
+import { getCachedOrDefaultInfaqConfig, type ParsedInfaqConfig } from '../lib/infaqConfig';
+import { TasbihRingWidget } from '../components/TasbihRingWidget';
 
 const SiteCardThumbnail: React.FC<{
   site: ZiarahSite;
@@ -98,14 +95,6 @@ const SiteCardThumbnail: React.FC<{
 
 const SiteDetails = lazy(() =>
   import('../components/SiteDetails').then((m) => ({ default: m.SiteDetails }))
-);
-
-const HeroCinemaShowcase = lazy(() =>
-  import('../components/HeroCinemaShowcase').then((m) => ({ default: m.HeroCinemaShowcase }))
-);
-
-const InteractiveHeritageCanvas = lazy(() =>
-  import('../components/InteractiveHeritageCanvas').then((m) => ({ default: m.InteractiveHeritageCanvas }))
 );
 
 interface DaftarMakamProps {
@@ -490,15 +479,13 @@ export const DaftarMakam: React.FC<DaftarMakamProps> = React.memo(({
   const [selectedCategory, setSelectedCategory] = useState('Semua');
   const [selectedProvince, setSelectedProvince] = useState('Semua Provinsi');
   const [emotionalFilter, setEmotionalFilter] = useState<EmotionalIntentId>('all');
-  const [showVisualShowcase, setShowVisualShowcase] = useState(false);
+  const [isJedaRuhaniOpen, setIsJedaRuhaniOpen] = useState(false);
   const [showEditorialFaq, setShowEditorialFaq] = useState(false);
-  const [heroMediaMode, setHeroMediaMode] = useState<'video' | 'constellation'>('video');
   const [visibleCount, setVisibleCount] = useState<number>(INITIAL_VISIBLE_COUNT);
   const [activeSiteModal, setActiveSiteModal] = useState<ZiarahSite | null>(null);
   const [originPathBeforeModal, setOriginPathBeforeModal] = useState<string>('/');
+  const [infaqConfig] = useState<ParsedInfaqConfig>(() => getCachedOrDefaultInfaqConfig());
   const heroImgRef = useRef<HTMLImageElement | null>(null);
-  const loadMoreSentinelRef = useRef<HTMLDivElement | null>(null);
-  const suppressAutoLoadUntilRef = useRef<number>(0);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -561,13 +548,10 @@ export const DaftarMakam: React.FC<DaftarMakamProps> = React.memo(({
   }, [activeSiteModal]);
 
   const deferredSearchQuery = useDeferredValue(searchQuery);
-  const sites = ziarahSites;
   const currentModalSite = useMemo(
     () => (activeSiteModal ? ziarahSites.find((s) => s.id === activeSiteModal.id) || activeSiteModal : null),
     [activeSiteModal, ziarahSites]
   );
-  const isJumatMomentum = [4, 5].includes(new Date().getDay());
-  const featuredHaulSite = selectFeaturedHaulSite(sites);
 
   const categories = useMemo(
     () => [
@@ -713,32 +697,6 @@ export const DaftarMakam: React.FC<DaftarMakamProps> = React.memo(({
     return filteredSites.slice(0, visibleCount);
   }, [filteredSites, isFiltered, visibleCount]);
 
-  useEffect(() => {
-    if (isFiltered || visibleCount >= totalCatalogCount) return;
-    const node = loadMoreSentinelRef.current;
-    if (!node || typeof IntersectionObserver === 'undefined') return;
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (Date.now() < suppressAutoLoadUntilRef.current) return;
-        if (entries.some((entry) => entry.isIntersecting)) {
-          ensureFullSitesLoaded().then((all) => {
-            if (Date.now() < suppressAutoLoadUntilRef.current) return;
-            setVisibleCount((prev) =>
-              Math.min(Math.max(all.length, filteredSites.length, totalCatalogCount), prev + PROGRESSIVE_BATCH_SIZE)
-            );
-          });
-        }
-      },
-      { rootMargin: '360px 0px' }
-    );
-
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, [isFiltered, visibleCount, totalCatalogCount, filteredSites.length, ensureFullSitesLoaded]);
-
-  const dynamicSiteCount = ziarahSites.length >= TOTAL_SITES_COUNT ? ziarahSites.length : TOTAL_SITES_COUNT;
-  const dynamicProvinceCount = TOTAL_PROVINCES_COUNT;
   const isCatalogHydrating = ziarahSites.length === 0;
 
   if (isLoading) {
@@ -753,141 +711,97 @@ export const DaftarMakam: React.FC<DaftarMakamProps> = React.memo(({
   return (
     <section className="min-h-screen bg-[#FFFFFF] text-[#1D1D1F] pb-28 sm:pb-16 relative z-10">
       {/* =====================================================================
-          1. HERO GELAP SINEMATIK (Cinematic Dark Hero `#000000` bergaya Apple)
+          BAGIAN 1 — HERO IKONIK DENGAN HADIS RASULULLAH ﷺ (ABOVE THE FOLD)
           ===================================================================== */}
       <div className="bg-[#000000] text-[#F5F5F7]">
-        <header className="max-w-[980px] mx-auto px-5 pt-14 sm:pt-20 pb-4 text-center space-y-4 sm:space-y-5">
-          <span className="inline-block text-xs font-medium tracking-widest uppercase text-[#A1A1A6]">
-            {copy.heroBadge}
-          </span>
+        <header className="max-w-[960px] mx-auto px-5 pt-10 sm:pt-14 pb-4 text-center space-y-3">
+          {/* Kutipan Hadis Rasulullah ﷺ */}
+          <div className="max-w-2xl mx-auto space-y-1.5">
+            <p
+              dir="rtl"
+              lang="ar"
+              className="font-serif text-sm sm:text-base text-[#E5E5EA] leading-relaxed"
+            >
+              نَهَيْتُكُمْ عَنْ زِيَارَةِ الْقُبُورِ فَزُورُوهَا، فَإِنَّهَا تُذَكِّرُ الْآخِرَةَ
+            </p>
+            <p className="italic text-xs sm:text-sm text-[#D2D2D7] leading-relaxed">
+              “Dahulu aku melarang kalian berziarah kubur, maka sekarang berziarahlah—karena ia mengingatkan pada akhirat.”
+            </p>
+            <p className="text-[11px] text-[#A1A1A6] font-medium">
+              HR. Muslim no. 977 &amp; Tirmidzi no. 1054
+            </p>
+            <div className="w-12 h-px bg-white/25 mx-auto my-3" aria-hidden="true" />
+          </div>
 
-          <h1 className="apple-headline text-4xl sm:text-6xl md:text-[64px] font-semibold text-[#F5F5F7]">
+          {/* Judul Brand Ikonik */}
+          <h1 className="apple-headline text-4xl sm:text-6xl md:text-[64px] font-semibold text-[#F5F5F7] leading-[1.08] tracking-tight max-w-4xl mx-auto">
             Ziarah Nusantara.
           </h1>
 
-          <p className="text-lg sm:text-2xl text-[#E5E5EA] font-medium tracking-tight max-w-2xl mx-auto">
-            {copy.heroTitle}
+          {/* Tagline Wajib */}
+          <p className="font-serif italic text-base sm:text-xl md:text-2xl text-[#E5E5EA] max-w-2xl mx-auto leading-snug">
+            Merawat Sanad Ulama, Menemukan Ketenangan Batin.
           </p>
 
-          <p className="text-base sm:text-xl text-[#D2D2D7] max-w-2xl mx-auto leading-relaxed">
-            {formatDynamicHeroSubtitle(copy.heroSubtitle, dynamicSiteCount, dynamicProvinceCount)}
+          {/* Subjudul Tanpa Angka Hardcoded 183 */}
+          <p className="text-sm sm:text-base md:text-lg text-[#D2D2D7] max-w-2xl mx-auto leading-relaxed">
+            Temani langkah ziarah Anda di ratusan makam wali &amp; ulama se-Indonesia—lengkap dengan peta GPS, kisah jujur berujukan jelas, bacaan Tahlil Arab–Latin, hingga Buku Yasin Kenangan PDF gratis.
           </p>
 
-          {/* 2 Tombol Pill CTA Bergaya Apple */}
+          {/* Tepat 2 Tombol Aksi Utama (CTA) */}
           <div className="pt-2 flex flex-wrap items-center justify-center gap-3.5">
             <button
               type="button"
               onClick={() =>
                 document.getElementById('katalog-direktori')?.scrollIntoView({ behavior: 'smooth' })
               }
-              className="bg-[#1E6B47] hover:bg-[#175639] text-white rounded-full px-6 py-2.5 text-sm font-medium transition-colors cursor-pointer"
+              className="bg-[#064E3B] hover:bg-[#053e2f] text-white rounded-full px-6 py-3 text-sm font-semibold transition-colors cursor-pointer shadow-xs"
             >
-              Jelajahi Makam
+              Jelajahi Makam &amp; Peta
             </button>
 
             <Link
-              to="/panduan"
-              className="border border-white/50 text-[#F5F5F7] hover:bg-white hover:text-[#1D1D1F] rounded-full px-6 py-2.5 text-sm font-medium transition-colors"
+              to="/buku-yasin"
+              className="border border-white/60 text-[#F5F5F7] hover:bg-white hover:text-[#1D1D1F] rounded-full px-6 py-3 text-sm font-semibold transition-colors"
             >
-              Panduan Doa Gratis
+              Buat Buku Yasin Kenangan
             </Link>
           </div>
 
-          {/* 3 Tombol Mikro Emosi 6 Detik Pertama ("Lagi berat hari ini?") */}
-          <div className="pt-1.5 flex flex-wrap items-center justify-center gap-2">
-            <span className="text-xs text-[#A1A1A6] mr-0.5">Lagi berat hari ini?</span>
+          {/* 1 Baris Tautan Teks Kecil di Bawah 2 Tombol */}
+          <div className="pt-1 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-xs sm:text-sm text-[#D2D2D7]">
+            <Link to="/panduan" className="hover:text-white underline underline-offset-4 transition-colors">
+              Bacaan Doa Ziarah →
+            </Link>
+            <span className="text-white/30" aria-hidden="true">·</span>
+            <Link to="/munajat-7-malam" className="hover:text-white underline underline-offset-4 transition-colors">
+              Panduan Munajat 7 Malam →
+            </Link>
+            <span className="text-white/30" aria-hidden="true">·</span>
             <button
               type="button"
               onClick={() => {
                 ensureFullSitesLoaded();
-                setEmotionalFilter('keteduhan');
-                document
-                  .getElementById('cermin-pintu-ruhani')
-                  ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                setEmotionalFilter((prev) =>
+                  prev === 'keteduhan' || prev === 'ikhtiar' || prev === 'syifa' ? prev : 'keteduhan'
+                );
+                setIsJedaRuhaniOpen(true);
+                window.setTimeout(() => {
+                  const target =
+                    document.getElementById('jeda-ruhani') ||
+                    document.getElementById('cermin-pintu-ruhani');
+                  target?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }, 60);
               }}
-              className="rounded-full bg-white/10 hover:bg-white/20 border border-white/15 px-3 py-1 text-xs text-[#F5F5F7] transition-colors cursor-pointer"
+              className="text-[#D2D2D7] hover:text-white underline underline-offset-4 transition-colors cursor-pointer"
             >
-              Hati Gelisah
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                ensureFullSitesLoaded();
-                setEmotionalFilter('ikhtiar');
-                document
-                  .getElementById('cermin-pintu-ruhani')
-                  ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-              }}
-              className="rounded-full bg-white/10 hover:bg-white/20 border border-white/15 px-3 py-1 text-xs text-[#F5F5F7] transition-colors cursor-pointer"
-            >
-              Ikhtiar Rezeki
-            </button>
-            <Link
-              to="/donasi#lembar-munajat"
-              className="rounded-full bg-white/10 hover:bg-white/20 border border-white/15 px-3 py-1 text-xs text-[#F5F5F7] transition-colors"
-            >
-              Buat Lembar Munajat Gratis →
-            </Link>
-          </div>
-
-          {/* Tautan fitur sekunder di bawah CTA sebagai baris tautan teks bersih */}
-          <div className="pt-1.5 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs text-[#A1A1A6]">
-            <Link to="/peta" className="hover:text-white transition-colors inline-flex items-center gap-1.5">
-              <MapIcon className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-              <span>Peta &amp; Jalur Wali Songo</span>
-            </Link>
-            <span className="text-white/20" aria-hidden="true">·</span>
-            <button
-              type="button"
-              onClick={() => {
-                const nextState = !showVisualShowcase;
-                setShowVisualShowcase(nextState);
-                if (nextState) {
-                  window.setTimeout(() => {
-                    document
-                      .getElementById('eksplorasi-visual-nusantara')
-                      ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                  }, 60);
-                }
-              }}
-              className="hover:text-white transition-colors inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              <Film className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-              <span>{showVisualShowcase ? 'Tutup Eksplorasi Visual' : 'Eksplorasi Visual Nusantara'}</span>
-            </button>
-            <span className="text-white/20" aria-hidden="true">·</span>
-            <button
-              type="button"
-              onClick={() => {
-                suppressAutoLoadUntilRef.current = Date.now() + 3500;
-                void import('../components/ZiarahStoryReel');
-                const alignToReel = (behavior: ScrollBehavior = 'smooth') => {
-                  const target = document.getElementById('hikmah-ziarah-reel');
-                  if (!target) return;
-                  const rect = target.getBoundingClientRect();
-                  const desiredTopOffset = 76;
-                  if (Math.abs(rect.top - desiredTopOffset) > 16) {
-                    window.scrollTo({
-                      top: Math.max(0, window.scrollY + rect.top - desiredTopOffset),
-                      behavior,
-                    });
-                  }
-                };
-                alignToReel('smooth');
-                window.setTimeout(() => alignToReel('smooth'), 260);
-                window.setTimeout(() => alignToReel('smooth'), 550);
-                window.setTimeout(() => alignToReel('auto'), 850);
-              }}
-              className="hover:text-white transition-colors inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              <BookOpen className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-              <span>Hikmah Ziarah · 5 Slide</span>
+              Jeda Ruhani (Tasbih 33x) ↓
             </button>
           </div>
         </header>
 
-        {/* Visual Arsitektur 21:9 + Parallax Halus Bergaya Apple Flagship */}
-        <div className="relative max-w-[1160px] mx-auto px-0 sm:px-6 pt-6 pb-0">
+        {/* Gambar Hero Responsif (/hero-fajar-mobile.webp & /hero-fajar.webp dengan fetchPriority="high") */}
+        <div className="relative max-w-[1160px] mx-auto px-0 sm:px-6 pt-4 pb-0">
           <div className="relative aspect-[16/9] sm:aspect-[21/9] overflow-hidden sm:rounded-t-[28px] bg-[#0A0B0D]">
             <img
               ref={heroImgRef}
@@ -917,405 +831,236 @@ export const DaftarMakam: React.FC<DaftarMakamProps> = React.memo(({
               decoding="async"
               className="w-full h-full object-cover object-center will-change-transform"
             />
-            <div className="absolute inset-0 bg-gradient-to-b from-black/55 via-transparent to-black/75 pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-b from-black/50 via-transparent to-black/75 pointer-events-none" />
           </div>
         </div>
       </div>
 
-      {/* Pemisah Putih 12px khas Apple */}
-      <div className="h-3 bg-white" />
-
       {/* =====================================================================
-          2. PITA CERMIN PINTU RUHANI `#F5F5F7` YANG LAPANG & PILLS PENDEK
+          BAGIAN 2 — PENCARIAN & DIREKTORI MAKAM (LANGSUNG TERJANGKAU)
           ===================================================================== */}
       <div
-        id="cermin-pintu-ruhani"
-        className="scroll-mt-16 bg-[#F5F5F7] border-b border-black/[0.06] py-12 sm:py-16 px-4 sm:px-6"
+        id="katalog-direktori"
+        className="scroll-mt-20 max-w-6xl mx-auto px-4 sm:px-6 pt-6 sm:pt-8 space-y-5"
       >
-        <div className="max-w-5xl mx-auto">
-          {/* Optional Collapsible Documentary / Constellation Showcase */}
-          {showVisualShowcase && (
-            <div
-              id="eksplorasi-visual-nusantara"
-              className="scroll-mt-20 mb-8 bg-white rounded-[24px] p-4 sm:p-6 border border-black/[0.06] shadow-[0_8px_30px_rgba(0,0,0,0.04)] space-y-4"
+        {/* Kotak Pencarian Besar + Filter Provinsi & Kategori + 1 Baris Filter Pill Cermin Pintu Ruhani */}
+        <div className="bg-[#F5F5F7] rounded-[28px] p-5 sm:p-7 border border-black/[0.06] space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+            <div>
+              <span className="block text-[11px] font-semibold uppercase tracking-widest text-[#064E3B]">
+                Direktori &amp; Pencarian Cepat
+              </span>
+              <h2 className="text-xl sm:text-2xl font-semibold tracking-tight text-[#1D1D1F]">
+                Telusuri {totalCatalogCount}+ Makam Wali &amp; Ulama di {TOTAL_PROVINCES_COUNT} Provinsi
+              </h2>
+            </div>
+            <Link
+              to="/peta"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#064E3B] hover:underline shrink-0"
             >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-medium text-[#6E6E73] tracking-tight">
-                  Eksplorasi Visual Jaringan Dakwah Nusantara
-                </span>
-                <div className="flex items-center gap-1 p-1 bg-[#F5F5F7] rounded-full border border-black/10">
-                  <button
-                    type="button"
-                    onClick={() => setHeroMediaMode('video')}
-                    className={`px-3.5 py-1 rounded-full text-xs font-medium inline-flex items-center gap-1.5 transition cursor-pointer ${
-                      heroMediaMode === 'video' ? 'bg-[#1D1D1F] text-white' : 'text-[#515154] hover:text-[#1D1D1F]'
-                    }`}
-                  >
-                    <Film className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
-                    <span>Dokumenter</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setHeroMediaMode('constellation')}
-                    className={`px-3.5 py-1 rounded-full text-xs font-medium inline-flex items-center gap-1.5 transition cursor-pointer ${
-                      heroMediaMode === 'constellation' ? 'bg-[#1D1D1F] text-white' : 'text-[#515154] hover:text-[#1D1D1F]'
-                    }`}
-                  >
-                    <Compass className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
-                    <span>Konstelasi</span>
-                  </button>
-                </div>
-              </div>
+              <MapIcon className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+              <span>Buka Peta GPS Interaktif →</span>
+            </Link>
+          </div>
 
-              <Suspense
-                fallback={
-                  <div className="h-[340px] rounded-2xl bg-[#1D1D1F] flex items-center justify-center text-[#F5F5F7] text-xs">
-                    Memuat Visualisasi...
-                  </div>
-                }
+          {/* Input Pencarian Besar + Filter Provinsi */}
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+            <div className="relative flex-1 bg-white rounded-full border border-black/15 px-4 py-3 shadow-2xs flex items-center">
+              <label htmlFor="site-search-input" className="sr-only">
+                Cari nama wali, kota, atau provinsi
+              </label>
+              <Search
+                className="w-4 h-4 text-[#86868B] shrink-0 mr-2.5 pointer-events-none"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+              <input
+                id="site-search-input"
+                type="search"
+                placeholder={`Cari dari ${totalCatalogCount}+ makam wali, kota, atau provinsi... misal: Sunan Kalijaga, Jombang`}
+                value={searchQuery}
+                onFocus={() => {
+                  ensureFullSitesLoaded();
+                }}
+                onChange={(e) => {
+                  ensureFullSitesLoaded();
+                  setSearchQuery(e.target.value);
+                }}
+                className="w-full bg-transparent text-sm text-[#1D1D1F] placeholder-[#86868B] focus:outline-none"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  aria-label="Hapus pencarian"
+                  className="ml-2 text-[#86868B] hover:text-[#1D1D1F] cursor-pointer"
+                >
+                  <X className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+                </button>
+              )}
+            </div>
+
+            <div className="relative sm:w-56 shrink-0 bg-white rounded-full border border-black/15 px-4 py-3 shadow-2xs">
+              <label htmlFor="province-filter-select" className="sr-only">
+                Filter berdasarkan provinsi
+              </label>
+              <select
+                id="province-filter-select"
+                aria-label="Filter berdasarkan provinsi"
+                value={selectedProvince}
+                onFocus={() => {
+                  ensureFullSitesLoaded();
+                }}
+                onChange={(e) => {
+                  ensureFullSitesLoaded();
+                  setSelectedProvince(e.target.value);
+                }}
+                className="w-full appearance-none pr-6 bg-transparent text-xs sm:text-sm font-medium text-[#1D1D1F] cursor-pointer focus:outline-none"
               >
-                {heroMediaMode === 'video' ? (
-                  <HeroCinemaShowcase
-                    onSelectCategory={(cat) => {
-                      ensureFullSitesLoaded();
-                      setSelectedCategory(cat);
-                    }}
-                  />
-                ) : (
-                  <InteractiveHeritageCanvas
-                    activeCategory={selectedCategory}
-                    onSelectCategory={(cat) => {
-                      ensureFullSitesLoaded();
-                      setSelectedCategory(cat);
-                    }}
-                  />
-                )}
-              </Suspense>
+                {provinces.map((prov) => (
+                  <option key={prov} value={prov} className="bg-white text-[#1D1D1F]">
+                    {prov}
+                  </option>
+                ))}
+              </select>
+              <Filter
+                className="w-3.5 h-3.5 text-[#86868B] absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
             </div>
-          )}
+          </div>
 
-          {/* Header Rata Tengah Cermin Pintu Ruhani */}
-          <div className="text-center max-w-2xl mx-auto">
-            <span className="block text-xs font-semibold uppercase tracking-widest text-[#1E6B47]">
-              Cermin Pintu Ruhani
+          {/* Tab Kategori */}
+          <div className="flex items-center gap-5 overflow-x-auto no-scrollbar border-t border-black/[0.06] pt-3">
+            {categories.map((cat) => {
+              const isSelected = selectedCategory === cat.id;
+              return (
+                <button
+                  key={cat.id}
+                  type="button"
+                  aria-pressed={isSelected}
+                  onClick={() => {
+                    ensureFullSitesLoaded();
+                    setSelectedCategory(cat.id);
+                  }}
+                  className={`py-1 text-xs sm:text-sm whitespace-nowrap transition-colors cursor-pointer border-b-2 ${
+                    isSelected
+                      ? 'border-[#1D1D1F] text-[#1D1D1F] font-semibold'
+                      : 'border-transparent text-[#6E6E73] hover:text-[#1D1D1F] font-medium'
+                  }`}
+                >
+                  {cat.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* 1 Baris Filter Pill Ringkas Cermin Pintu Ruhani */}
+          <div
+            id="cermin-pintu-ruhani"
+            className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-1"
+          >
+            <span className="text-[11px] font-semibold text-[#6E6E73] whitespace-nowrap mr-1">
+              Filter Tema Hajat:
             </span>
-            <h2 className="mt-2 text-2xl sm:text-4xl font-semibold tracking-[-0.03em] text-[#1D1D1F]">
-              Apa yang sedang Anda bawa hari ini?
-            </h2>
+            {dynamicEmotionalIntents.map((intent) => {
+              const isSelected = emotionalFilter === intent.id;
+              const count = intentCountMap[intent.id];
+              const triggersJedaRuhani =
+                intent.id === 'keteduhan' || intent.id === 'ikhtiar' || intent.id === 'syifa';
+              return (
+                <button
+                  key={intent.id}
+                  type="button"
+                  aria-pressed={isSelected}
+                  title={intent.label}
+                  onClick={() => {
+                    ensureFullSitesLoaded();
+                    setEmotionalFilter(intent.id);
+                    setIsJedaRuhaniOpen(triggersJedaRuhani);
+                  }}
+                  className={`px-3 py-1.5 rounded-full text-xs whitespace-nowrap transition-colors cursor-pointer border ${
+                    isSelected
+                      ? 'bg-[#064E3B] text-white border-[#064E3B] font-semibold'
+                      : 'bg-white text-[#515154] border-black/10 hover:text-[#1D1D1F]'
+                  }`}
+                >
+                  {intent.shortLabel} ({count})
+                </button>
+              );
+            })}
           </div>
 
-          {/* Apple-style Segmented Pill Control */}
-          <div className="mt-6 flex justify-center">
-            <div className="inline-flex flex-wrap justify-center gap-1.5 p-1.5 rounded-3xl sm:rounded-full bg-white border border-black/10 shadow-xs max-w-full">
-              {dynamicEmotionalIntents.map((intent) => {
-                const isSelected = emotionalFilter === intent.id;
-                const count = intentCountMap[intent.id];
-                return (
-                  <button
-                    key={intent.id}
-                    type="button"
-                    aria-pressed={isSelected}
-                    title={intent.label}
-                    onClick={() => {
-                      ensureFullSitesLoaded();
-                      setEmotionalFilter(intent.id);
-                    }}
-                    className={`px-3.5 py-1.5 min-h-[34px] rounded-full text-xs whitespace-nowrap transition-colors cursor-pointer ${
-                      isSelected
-                        ? 'bg-[#1D1D1F] text-white shadow-xs font-medium'
-                        : 'text-[#515154] hover:text-[#1D1D1F]'
-                    }`}
-                  >
-                    {intent.shortLabel} ({count})
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Kartu Refleksi Cermin Pintu Ruhani (`max-w-4xl mx-auto mt-6 bg-white rounded-[28px]`) */}
+          {/* Pesan Empati Singkat bila Filter Tema Hajat dipilih */}
           <AnimatePresence mode="wait">
             {emotionalFilter !== 'all' && (() => {
               const activeIntentObj = dynamicEmotionalIntents.find((i) => i.id === emotionalFilter);
               if (!activeIntentObj?.empathyMessage) return null;
+              const canOpenJedaRuhani =
+                emotionalFilter === 'keteduhan' ||
+                emotionalFilter === 'ikhtiar' ||
+                emotionalFilter === 'syifa';
               return (
                 <motion.div
                   key={activeIntentObj.id}
-                  initial={{ opacity: 0, y: 8 }}
+                  initial={{ opacity: 0, y: 4 }}
                   animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -6 }}
-                  transition={{ duration: 0.25 }}
-                  className="max-w-4xl mx-auto mt-6 bg-white rounded-[28px] p-6 sm:p-8 border border-black/[0.06] shadow-[0_8px_30px_rgba(0,0,0,0.04)] flex flex-col sm:flex-row items-start justify-between gap-4"
+                  exit={{ opacity: 0, y: -4 }}
+                  transition={{ duration: 0.2 }}
+                  className="bg-white rounded-2xl p-4 border border-black/[0.06] flex flex-col sm:flex-row items-start justify-between gap-3"
                 >
-                  <div className="space-y-2 max-w-3xl">
-                    <div className="text-sm sm:text-base font-semibold text-[#1D1D1F]">
+                  <div className="space-y-1 max-w-3xl">
+                    <div className="text-xs sm:text-sm font-semibold text-[#1D1D1F]">
                       {activeIntentObj.empathyTitle}
                     </div>
-                    <p className="text-xs sm:text-sm text-[#515154] leading-relaxed">
+                    <p className="text-xs text-[#515154] leading-relaxed">
                       {activeIntentObj.empathyMessage}
                     </p>
-                    {activeIntentObj.practicalAnchor && (
-                      <p className="text-xs sm:text-sm font-medium text-[#1E6B47] leading-relaxed">
-                        {activeIntentObj.practicalAnchor}
-                      </p>
-                    )}
-                    <div className="pt-1.5 flex flex-wrap items-center gap-4 text-xs font-semibold text-[#1E6B47]">
-                      <Link to="/panduan" className="hover:text-[#175639] underline underline-offset-4">
-                        Baca Panduan Doa Gratis →
-                      </Link>
-                      <Link to="/munajat-7-malam" className="hover:text-[#175639] underline underline-offset-4">
-                        Mulai Panduan Munajat 7 Malam (Malam ke-1 Gratis) →
-                      </Link>
-                      <Link to="/donasi#lembar-munajat" className="hover:text-[#175639] underline underline-offset-4">
-                        Susun Lembar Munajat Pribadi →
-                      </Link>
-                    </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setEmotionalFilter('all')}
-                    className="text-xs font-semibold text-[#1E6B47] hover:underline shrink-0 cursor-pointer"
-                  >
-                    Tampilkan Semua
-                  </button>
+                  <div className="flex items-center gap-3 shrink-0">
+                    {canOpenJedaRuhani && !isJedaRuhaniOpen && (
+                      <button
+                        type="button"
+                        onClick={() => setIsJedaRuhaniOpen(true)}
+                        className="text-xs font-semibold text-[#1D1D1F] hover:underline cursor-pointer"
+                      >
+                        Buka Jeda Ruhani (33x)
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEmotionalFilter('all');
+                        setIsJedaRuhaniOpen(false);
+                      }}
+                      className="text-xs font-semibold text-[#064E3B] hover:underline shrink-0 cursor-pointer"
+                    >
+                      Tampilkan Semua
+                    </button>
+                  </div>
                 </motion.div>
               );
             })()}
           </AnimatePresence>
-
-          {/* Kartu Banner Teduh menuju Panduan Munajat 7 Malam */}
-          <div className="max-w-4xl mx-auto mt-6 rounded-2xl bg-white border border-black/[0.06] px-5 py-4 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="space-y-0.5">
-              <p className="text-xs sm:text-sm font-semibold text-[#1D1D1F]">
-                Butuh jeda yang terarah malam ini?
-              </p>
-              <p className="text-xs text-[#515154]">
-                Ikuti rangkaian ayat Al-Qur’an, doa Nabawi, dan refleksi hikmah 7 ulama Nusantara tanpa tergesa-gesa.
-              </p>
-            </div>
-            <Link
-              to="/munajat-7-malam"
-              className="inline-flex items-center justify-center px-4 py-2 rounded-full bg-[#1E6B47] hover:bg-[#175639] text-white text-xs font-semibold transition-colors shrink-0"
-            >
-              Mulai Panduan Munajat 7 Malam — Malam ke-1 Gratis →
-            </Link>
-          </div>
-
-          {/* Pita Tipis Minimalis Pengingat Jumat / Haul di Bawah Segmented Control */}
-          {isJumatMomentum ? (
-            <div className="max-w-4xl mx-auto mt-6 pt-4 border-t border-black/[0.06] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-[#6E6E73]">
-              <p className="leading-relaxed">
-                <strong className="font-semibold text-[#1D1D1F]">{copy.jumatBannerTitle}</strong> — {copy.jumatBannerSubtitle}
-              </p>
-              <div className="flex items-center gap-4 shrink-0">
-                <Link
-                  to="/rubrik"
-                  className="py-1 min-h-[28px] inline-flex items-center text-xs font-medium text-[#1E6B47] hover:text-[#175639] underline underline-offset-4"
-                >
-                  Buka kisah pengobat hati
-                </Link>
-                <Link
-                  to="/donasi#lembar-munajat"
-                  className="py-1 min-h-[28px] inline-flex items-center text-xs font-medium text-[#6E6E73] hover:text-[#1D1D1F] underline underline-offset-4"
-                >
-                  Buat Lembar Munajat Gratis
-                </Link>
-              </div>
-            </div>
-          ) : featuredHaulSite ? (() => {
-            const compactHaul = formatCompactHaulSummary(featuredHaulSite);
-            const haulInfo = getHaulDisplay(featuredHaulSite);
-            return (
-              <div className="max-w-4xl mx-auto mt-6 pt-4 border-t border-black/[0.06] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-[#6E6E73]">
-                <p className="leading-relaxed">
-                  <strong className="font-semibold text-[#1D1D1F]">
-                    Haul {compactHaul.shortName} · {compactHaul.shortSchedule}
-                  </strong>{' '}
-                  — Menyelami keteguhan batin beliau saat menghadapi ujian zaman.
-                  {haulInfo.verified && (
-                    <>
-                      {' · '}
-                      {haulInfo.sourceUrl ? (
-                        <a
-                          href={haulInfo.sourceUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-[#1E6B47] hover:underline underline-offset-4 font-medium"
-                        >
-                          Sumber: {haulInfo.sourceName}
-                        </a>
-                      ) : (
-                        <span className="text-[#1E6B47] font-medium">
-                          Sumber: {haulInfo.sourceName}
-                        </span>
-                      )}
-                    </>
-                  )}
-                </p>
-                <div className="flex items-center gap-4 shrink-0">
-                  <button
-                    type="button"
-                    onClick={(e) => handleOpenReaderModal(featuredHaulSite, e)}
-                    className="py-1 min-h-[28px] inline-flex items-center text-xs font-medium text-[#1E6B47] hover:text-[#175639] underline underline-offset-4 cursor-pointer"
-                  >
-                    Baca wasiat beliau
-                  </button>
-                  <Link
-                    to="/donasi#lembar-munajat"
-                    className="py-1 min-h-[28px] inline-flex items-center text-xs font-medium text-[#6E6E73] hover:text-[#1D1D1F] underline underline-offset-4"
-                  >
-                    Buat Lembar Munajat Gratis
-                  </Link>
-                </div>
-              </div>
-            );
-          })() : null}
-        </div>
-      </div>
-
-      {/* =====================================================================
-          3. BLOK 2-KOLOM HIGHLIGHT: FILTER PENCARIAN CEPAT (KIRI) & TASBIH RING (KANAN)
-          ===================================================================== */}
-      <div
-        id="katalog-direktori"
-        className="max-w-6xl mx-auto px-4 sm:px-6 py-6 grid grid-cols-1 lg:grid-cols-12 gap-3"
-      >
-        {/* Kolom Kiri: Kartu Terang #F5F5F7 — Bilah Pencarian + Provinsi + Tab Kategori */}
-        <div
-          className={`${
-            emotionalFilter === 'keteduhan' || emotionalFilter === 'ikhtiar' || emotionalFilter === 'syifa'
-              ? 'lg:col-span-7'
-              : 'lg:col-span-7'
-          } bg-[#F5F5F7] rounded-[28px] p-5 sm:p-7 border border-black/[0.06] flex flex-col justify-between gap-5`}
-        >
-          <div className="space-y-1">
-            <span className="block text-[11px] font-semibold uppercase tracking-widest text-[#1E6B47]">
-              Direktori &amp; Pencarian Cepat
-            </span>
-            <h3 className="text-xl sm:text-2xl font-semibold tracking-tight text-[#1D1D1F]">
-              Telusuri {totalCatalogCount} Maqbarah di {TOTAL_PROVINCES_COUNT} Provinsi
-            </h3>
-            <p className="text-xs sm:text-sm text-[#6E6E73]">
-              Cari berdasarkan nama ulama, gelar, kota, provinsi, atau kelompok kategori.
-            </p>
-          </div>
-
-          <div className="space-y-4">
-            {/* Bilah Pencarian Bersih Bergaya Apple (`rounded-full`) + Filter Provinsi */}
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-              <div className="relative flex-1 bg-white rounded-full border border-black/10 px-4 py-2.5 shadow-2xs flex items-center">
-                <label htmlFor="site-search-input" className="sr-only">
-                  Cari nama tokoh, makam, atau kota
-                </label>
-                <Search
-                  className="w-4 h-4 text-[#86868B] shrink-0 mr-2.5 pointer-events-none"
-                  strokeWidth={1.75}
-                  aria-hidden="true"
-                />
-                <input
-                  id="site-search-input"
-                  type="search"
-                  placeholder={copy.searchPlaceholder}
-                  value={searchQuery}
-                  onFocus={() => {
-                    ensureFullSitesLoaded();
-                  }}
-                  onChange={(e) => {
-                    ensureFullSitesLoaded();
-                    setSearchQuery(e.target.value);
-                  }}
-                  className="w-full bg-transparent text-sm text-[#1D1D1F] placeholder-[#86868B] focus:outline-none"
-                />
-                {searchQuery && (
-                  <button
-                    type="button"
-                    onClick={() => setSearchQuery('')}
-                    aria-label="Hapus pencarian"
-                    className="ml-2 text-[#86868B] hover:text-[#1D1D1F] cursor-pointer"
-                  >
-                    <X className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
-                  </button>
-                )}
-              </div>
-
-              <div className="relative sm:w-52 shrink-0 bg-white rounded-full border border-black/10 px-4 py-2.5 shadow-2xs">
-                <label htmlFor="province-filter-select" className="sr-only">
-                  Filter berdasarkan provinsi
-                </label>
-                <select
-                  id="province-filter-select"
-                  aria-label="Filter berdasarkan provinsi"
-                  value={selectedProvince}
-                  onFocus={() => {
-                    ensureFullSitesLoaded();
-                  }}
-                  onChange={(e) => {
-                    ensureFullSitesLoaded();
-                    setSelectedProvince(e.target.value);
-                  }}
-                  className="w-full appearance-none pr-6 bg-transparent text-xs sm:text-sm font-medium text-[#1D1D1F] cursor-pointer focus:outline-none"
-                >
-                  {provinces.map((prov) => (
-                    <option key={prov} value={prov} className="bg-white text-[#1D1D1F]">
-                      {prov}
-                    </option>
-                  ))}
-                </select>
-                <Filter
-                  className="w-3.5 h-3.5 text-[#86868B] absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none"
-                  strokeWidth={1.75}
-                  aria-hidden="true"
-                />
-              </div>
-            </div>
-
-            {/* Tab Kategori */}
-            <div className="flex items-center gap-5 overflow-x-auto no-scrollbar border-t border-black/[0.06] pt-3">
-              {categories.map((cat) => {
-                const isSelected = selectedCategory === cat.id;
-                return (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    aria-pressed={isSelected}
-                    onClick={() => {
-                      ensureFullSitesLoaded();
-                      setSelectedCategory(cat.id);
-                    }}
-                    className={`py-1 text-xs sm:text-sm whitespace-nowrap transition-colors cursor-pointer border-b-2 ${
-                      isSelected
-                        ? 'border-[#1D1D1F] text-[#1D1D1F] font-semibold'
-                        : 'border-transparent text-[#6E6E73] hover:text-[#1D1D1F] font-medium'
-                    }`}
-                  >
-                    {cat.label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
         </div>
 
-        {/* Kolom Kanan (lg:col-span-5): TasbihRingWidget Gelap #0A0B0D — di mode ponsel hanya terbuka saat Hati Gelisah, Ikhtiar Rezeki, atau Kesembuhan diklik */}
-        <div
-          id="tasbih-interaktif"
-          className={`scroll-mt-20 lg:col-span-5 ${
-            emotionalFilter === 'keteduhan' || emotionalFilter === 'ikhtiar' || emotionalFilter === 'syifa'
-              ? 'flex'
-              : 'hidden lg:flex'
-          }`}
-        >
-          <div className="w-full">
-            <TasbihRingWidget />
-          </div>
-        </div>
-      </div>
+        {/* Jeda Ruhani · Tasbih Interaktif 33 Istighfar — Hanya muncul saat klik Hati Gelisah, Ikhtiar Rezeki, atau Kesembuhan */}
+        {isJedaRuhaniOpen &&
+          (emotionalFilter === 'keteduhan' ||
+            emotionalFilter === 'ikhtiar' ||
+            emotionalFilter === 'syifa') && (
+            <div id="jeda-ruhani" className="scroll-mt-24">
+              <TasbihRingWidget
+                onClose={() => setIsJedaRuhaniOpen(false)}
+                intentLabel={
+                  dynamicEmotionalIntents.find((i) => i.id === emotionalFilter)?.shortLabel
+                }
+              />
+            </div>
+          )}
 
-      {/* =====================================================================
-          4. MAIN CONTENT CONTAINER: STATUS & KARTU PROMO TILE APPLE
-          ===================================================================== */}
-      <div className="max-w-6xl mx-auto px-4 pt-2 sm:pt-4 md:px-6 space-y-6">
-        {/* Subtle Results Status Row */}
+        {/* Status Hasil Pencarian */}
         <div className="flex items-center justify-between text-xs text-[#6E6E73] px-0.5">
           <p>
             Menampilkan{' '}
@@ -1341,18 +1086,17 @@ export const DaftarMakam: React.FC<DaftarMakamProps> = React.memo(({
                 setSelectedCategory('Semua');
                 setSelectedProvince('Semua Provinsi');
                 setEmotionalFilter('all');
+                setIsJedaRuhaniOpen(false);
                 setVisibleCount(INITIAL_VISIBLE_SITES);
               }}
-              className="text-xs font-medium text-[#1E6B47] hover:text-[#175639] underline underline-offset-4 cursor-pointer"
+              className="text-xs font-medium text-[#064E3B] hover:underline underline-offset-4 cursor-pointer"
             >
               Reset Filter
             </button>
           )}
         </div>
 
-        {/* =====================================================================
-            3A. APPLE PROMO TILE SITE CARD GRID (`rounded-[24px]`)
-            ===================================================================== */}
+        {/* Grid Kartu Makam yang Bersih & Cepat Dipindai */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-7">
           {displayedSites.map((site, index) => {
             const siteUrl = getSitePath(site);
@@ -1386,7 +1130,6 @@ export const DaftarMakam: React.FC<DaftarMakamProps> = React.memo(({
                   aria-label={`Baca kisah, karomah, dan panduan ${cardHeading} (${cardSubtitle}) di ${site.location.city}, ${site.location.province}`}
                   className="block cursor-pointer focus:outline-none flex-1"
                 >
-                  {/* 1. Foto aspect-[16/10] dengan zoom mikro halus saat hover */}
                   <SiteCardThumbnail
                     site={site}
                     altText={`${cardHeading} (${cardSubtitle}) — ${site.location.city}, ${site.location.province}`}
@@ -1394,7 +1137,6 @@ export const DaftarMakam: React.FC<DaftarMakamProps> = React.memo(({
                     isLcpCandidate={isLcpCandidate}
                   />
 
-                  {/* 2. Konten di Bawah Foto: Lokasi, Judul Apple-style, Haul, Kotak DOA & HARAPAN PEZIARAH */}
                   <div className="p-5 space-y-2">
                     <div className="flex items-center justify-between gap-2 text-xs text-[#6E6E73] font-medium">
                       <span className="truncate">
@@ -1405,7 +1147,7 @@ export const DaftarMakam: React.FC<DaftarMakamProps> = React.memo(({
                       </span>
                     </div>
 
-                    <h2 className="text-xl text-[#1D1D1F] font-semibold tracking-tight group-hover:text-[#1E6B47] transition-colors line-clamp-2 leading-snug">
+                    <h2 className="text-xl text-[#1D1D1F] font-semibold tracking-tight group-hover:text-[#064E3B] transition-colors line-clamp-2 leading-snug">
                       {cardHeading}
                     </h2>
 
@@ -1419,13 +1161,12 @@ export const DaftarMakam: React.FC<DaftarMakamProps> = React.memo(({
                       {practicalInfo}
                     </div>
 
-                    {/* Kotak Ringkas Doa & Harapan Peziarah */}
-                    <div className="bg-white border border-black/[0.06] text-[#1E6B47] rounded-2xl px-3.5 py-2.5 my-2">
+                    <div className="bg-white border border-black/[0.06] text-[#064E3B] rounded-2xl px-3.5 py-2.5 my-2">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-[#1E6B47]">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-[#064E3B]">
                           DOA &amp; HARAPAN PEZIARAH
                         </span>
-                        <span className="text-[10px] font-medium text-[#1E6B47]">
+                        <span className="text-[10px] font-medium text-[#064E3B]">
                           {karomahCount} Karomah · {doaCount} Doa
                         </span>
                       </div>
@@ -1440,7 +1181,6 @@ export const DaftarMakam: React.FC<DaftarMakamProps> = React.memo(({
                   </div>
                 </a>
 
-                {/* 3. Footer Aksi Terpisah */}
                 <div className="px-5 py-3 border-t border-black/[0.06] flex flex-wrap items-center justify-between gap-2 text-xs text-[#6E6E73]">
                   <div className="flex items-center gap-3">
                     <button
@@ -1455,16 +1195,16 @@ export const DaftarMakam: React.FC<DaftarMakamProps> = React.memo(({
                         href={getSiteGoogleMapsPhotosUrl(site)}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="py-1.5 min-h-[34px] inline-flex items-center text-[11px] font-medium text-[#1E6B47] hover:text-[#175639] underline underline-offset-4"
+                        className="py-1.5 min-h-[34px] inline-flex items-center text-[11px] font-medium text-[#064E3B] hover:underline underline-offset-4"
                       >
-                        📷 Cek Foto Asli di Google Maps
+                        Cek Foto Asli di Google Maps →
                       </a>
                     )}
                   </div>
                   <a
                     href={siteUrl}
                     onClick={(e) => handleOpenReaderModal(site, e)}
-                    className="py-1.5 pl-2 min-h-[34px] inline-flex items-center font-semibold text-[#1E6B47] group-hover:text-[#175639] group-hover:translate-x-0.5 transition-transform"
+                    className="py-1.5 pl-2 min-h-[34px] inline-flex items-center font-semibold text-[#064E3B] group-hover:translate-x-0.5 transition-transform"
                   >
                     {copy.cardCtaLabel}
                   </a>
@@ -1505,7 +1245,7 @@ export const DaftarMakam: React.FC<DaftarMakamProps> = React.memo(({
                   setEmotionalFilter('all');
                   setVisibleCount(INITIAL_VISIBLE_SITES);
                 }}
-                className="px-5 py-2.5 bg-[#1D1D1F] hover:bg-[#1E6B47] text-white rounded-full text-xs font-medium transition cursor-pointer"
+                className="px-5 py-2.5 bg-[#1D1D1F] hover:bg-[#064E3B] text-white rounded-full text-xs font-medium transition cursor-pointer"
               >
                 Tampilkan Semua Situs
               </button>
@@ -1513,12 +1253,9 @@ export const DaftarMakam: React.FC<DaftarMakamProps> = React.memo(({
           )}
         </div>
 
-        {/* Progressive Load More Controls + IntersectionObserver Sentinel */}
+        {/* Progressive Load More Controls (Manual Click Only — Tidak Auto-Expand) */}
         {!isFiltered && visibleCount < totalCatalogCount && (
-          <div
-            ref={loadMoreSentinelRef}
-            className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3"
-          >
+          <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3">
             <button
               type="button"
               onClick={async () => {
@@ -1527,7 +1264,7 @@ export const DaftarMakam: React.FC<DaftarMakamProps> = React.memo(({
                   Math.min(Math.max(all.length, filteredSites.length), prev + PROGRESSIVE_BATCH_SIZE)
                 );
               }}
-              className="px-6 py-3 bg-[#1D1D1F] hover:bg-[#1E6B47] text-white rounded-full text-xs font-medium tracking-tight inline-flex items-center gap-2 transition cursor-pointer shadow-2xs"
+              className="px-6 py-3 bg-[#1D1D1F] hover:bg-[#064E3B] text-white rounded-full text-xs font-medium tracking-tight inline-flex items-center gap-2 transition cursor-pointer shadow-2xs"
             >
               <span>
                 Tampilkan Lebih Banyak (+
@@ -1547,16 +1284,155 @@ export const DaftarMakam: React.FC<DaftarMakamProps> = React.memo(({
             </button>
           </div>
         )}
-
       </div>
 
       {/* =====================================================================
-          3.8. STORY REEL & AUDIO-VISUAL CAROUSEL (OPSI 2: 5 SLIDE HIKMAH ZIARAH)
+          BAGIAN 3 — 3 KARTU FITUR UNGGULAN (COMPACT BENTO 3 KOLOM)
           ===================================================================== */}
-      <div id="hikmah-ziarah-reel" className="scroll-mt-20 max-w-6xl mx-auto mt-12 mb-6">
-        <Suspense fallback={<div className="min-h-[320px]" />}>
-          <ZiarahStoryReel />
-        </Suspense>
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 mt-12">
+        <div>
+          <div className="mb-5">
+            <span className="block text-[11px] font-semibold uppercase tracking-widest text-[#064E3B]">
+              Pegangan Ibadah &amp; Rombongan
+            </span>
+            <h2 className="text-xl sm:text-2xl font-semibold tracking-tight text-[#1D1D1F]">
+              3 Layanan Utama Peziarah &amp; Keluarga
+            </h2>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+          {/* Kartu 1: Panduan Doa & Tahlil Arab–Latin */}
+          <div className="rounded-[24px] bg-[#F5F5F7] border border-black/[0.06] p-6 flex flex-col justify-between gap-4">
+            <div className="space-y-2">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#064E3B]">
+                Ibadah Lapangan · 100% Gratis
+              </span>
+              <h3 className="text-lg font-semibold text-[#1D1D1F]">
+                Panduan Doa &amp; Tahlil Arab–Latin
+              </h3>
+              <p className="text-xs sm:text-sm text-[#515154] leading-relaxed">
+                Salam ahli kubur, tahlil &amp; 6 adab ziarah sunnah 100% gratis.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              <Link
+                to="/panduan"
+                className="px-4 py-2 rounded-full bg-[#064E3B] hover:bg-[#053e2f] text-white text-xs font-semibold transition-colors inline-flex items-center gap-1.5"
+              >
+                <BookOpen className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+                <span>Buka Doa &amp; Tahlil →</span>
+              </Link>
+              <Link
+                to="/doa"
+                className="text-xs font-semibold text-[#064E3B] hover:underline"
+              >
+                549 Wirid Wali →
+              </Link>
+            </div>
+          </div>
+
+          {/* Kartu 2: Buku Yasin–Tahlil Kenangan */}
+          <div className="rounded-[24px] bg-[#F5F5F7] border border-black/[0.06] p-6 flex flex-col justify-between gap-4">
+            <div className="space-y-2">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#064E3B]">
+                PDF A5 Instan &amp; Cetak Fisik
+              </span>
+              <h3 className="text-lg font-semibold text-[#1D1D1F]">
+                Buku Yasin–Tahlil Kenangan
+              </h3>
+              <p className="text-xs sm:text-sm text-[#515154] leading-relaxed">
+                Buat PDF A5 berfoto almarhum secara privat di HP atau pesan cetak fisik.
+              </p>
+            </div>
+            <div className="pt-1">
+              <Link
+                to="/buku-yasin"
+                className="px-4 py-2 rounded-full bg-[#1D1D1F] hover:bg-[#064E3B] text-white text-xs font-semibold transition-colors inline-flex items-center gap-1.5"
+              >
+                <span>Buat Buku Yasin PDF →</span>
+              </Link>
+            </div>
+          </div>
+
+          {/* Kartu 3: Munajat 7 Malam & Rute Ziarah */}
+          <div className="rounded-[24px] bg-[#F5F5F7] border border-black/[0.06] p-6 flex flex-col justify-between gap-4">
+            <div className="space-y-2">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#064E3B]">
+                Wirid Malam &amp; Rombongan
+              </span>
+              <h3 className="text-lg font-semibold text-[#1D1D1F]">
+                Munajat 7 Malam &amp; Rute Ziarah
+              </h3>
+              <p className="text-xs sm:text-sm text-[#515154] leading-relaxed">
+                Wirid sahih 7 malam &amp; buku saku rute rombongan.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2.5 pt-1">
+              <Link
+                to="/munajat-7-malam"
+                className="px-4 py-2 rounded-full bg-[#064E3B] hover:bg-[#053e2f] text-white text-xs font-semibold transition-colors"
+              >
+                Munajat 7 Malam →
+              </Link>
+              <Link
+                to="/panduan-rute"
+                className="px-3.5 py-2 rounded-full bg-white hover:bg-stone-100 text-[#1D1D1F] border border-black/15 text-xs font-semibold transition-colors"
+              >
+                Buku Saku Rute →
+              </Link>
+            </div>
+          </div>
+          </div>
+        </div>
+      </div>
+
+      {/* =====================================================================
+          BAGIAN 4 — BLOK KEPERCAYAAN: PENGELOLA NYATA & SALURAN WHATSAPP
+          ===================================================================== */}
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 mt-10">
+        <div className="rounded-[28px] bg-[#FAF8F5] border border-stone-200/90 p-6 sm:p-8 shadow-2xs flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          <div className="space-y-2.5 max-w-3xl">
+            <span className="inline-block text-[11px] font-bold uppercase tracking-widest text-[#064E3B]">
+              Transparansi &amp; Sanad Keilmuan
+            </span>
+            <h2 className="font-serif text-xl sm:text-2xl font-bold text-stone-900">
+              Dirawat Secara Mandiri &amp; Terbuka
+            </h2>
+            <p className="text-xs sm:text-sm text-stone-700 leading-relaxed">
+              {infaqConfig.curatorIntroNote}
+            </p>
+          </div>
+
+          <div className="flex flex-col sm:flex-row lg:flex-col gap-2.5 shrink-0">
+            {infaqConfig.whatsappChannelUrl ? (
+              <a
+                href={infaqConfig.whatsappChannelUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-5 py-3 rounded-full bg-[#064E3B] hover:bg-[#053e2f] text-white text-xs sm:text-sm font-semibold transition-colors inline-flex items-center justify-center gap-2"
+              >
+                <span>Ikuti Saluran WhatsApp Ziarah Nusantara</span>
+                <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+              </a>
+            ) : (
+              <Link
+                to="/lingkar-doa"
+                className="px-5 py-3 rounded-full bg-[#064E3B] hover:bg-[#053e2f] text-white text-xs sm:text-sm font-semibold transition-colors inline-flex items-center justify-center gap-2"
+              >
+                <span>Ikuti Saluran WhatsApp &amp; Lingkar Doa →</span>
+              </Link>
+            )}
+            <div className="flex items-center justify-center gap-3 text-xs font-semibold text-stone-700">
+              <Link to="/donasi" className="hover:text-[#064E3B] underline underline-offset-4">
+                Infaq Operasional Sukarela →
+              </Link>
+              <span className="text-stone-300" aria-hidden="true">·</span>
+              <Link to="/kurasi" className="hover:text-[#064E3B] underline underline-offset-4">
+                Metodologi Sanad →
+              </Link>
+            </div>
+          </div>
+        </div>
       </div>
 
       {/* =====================================================================
@@ -1565,7 +1441,7 @@ export const DaftarMakam: React.FC<DaftarMakamProps> = React.memo(({
       <article
         lang="id"
         aria-label="Panduan Lengkap Pengertian, Hukum, Adab, dan Urutan Bacaan Doa Ziarah Kubur dalam Islam"
-        className="max-w-6xl mx-auto mt-10 pt-8 border-t border-stone-200/80 text-stone-800"
+        className="max-w-6xl mx-auto mt-10 pt-8 border-t border-stone-200/80 text-stone-800 px-4 sm:px-6"
       >
         <div className="bg-white rounded-2xl p-4 sm:px-6 sm:py-5 border border-stone-200/80 shadow-2xs space-y-5">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">

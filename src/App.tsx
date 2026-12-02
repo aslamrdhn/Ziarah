@@ -48,6 +48,7 @@ import type { User } from 'firebase/auth';
 import { SiteProvider } from './context/SiteContext';
 import { findSiteByParam, getSitePath, formatMakamHeading } from './lib/siteSlugs';
 import { useSiteCopy } from './lib/siteCopy';
+import { initDeferredClarity } from './lib/analytics';
 
 export default function App() {
   const location = useLocation();
@@ -57,6 +58,10 @@ export default function App() {
   const [isKontribusiOpen, setIsKontribusiOpen] = useState(false);
   const [kontribusiInitialTab, setKontribusiInitialTab] = useState<'baru' | 'karomah' | 'rubrik' | 'doa'>('baru');
   const [user, setUser] = useState<User | null>(null);
+
+  useEffect(() => {
+    initDeferredClarity();
+  }, []);
 
   const handleOpenKontribusiModal = React.useCallback((tab: 'baru' | 'karomah' | 'rubrik' | 'doa' = 'baru') => {
     setKontribusiInitialTab(tab);

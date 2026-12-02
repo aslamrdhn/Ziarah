@@ -142,8 +142,8 @@ export const KumpulanDoa: React.FC<KumpulanDoaProps> = React.memo(({ savedDoas, 
 
   const handleCopy = (id: string, text: string) => {
     try {
-      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-        void navigator.clipboard.writeText(text);
+      if (typeof navigator !== 'undefined') {
+        navigator.clipboard?.writeText(text)?.catch(() => {});
       }
     } catch {}
     setCopiedId(id);

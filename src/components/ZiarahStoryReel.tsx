@@ -12,6 +12,7 @@ import {
   Download,
 } from 'lucide-react';
 import { useSiteCopy, DEFAULT_SITE_COPY, StoryReelSlide } from '../lib/siteCopy';
+import { downloadBlobFile } from '../lib/directDownload';
 
 const AUTO_SLIDE_INTERVAL_MS = 7000;
 
@@ -307,17 +308,6 @@ export const ZiarahStoryReel: React.FC = () => {
     return () => window.clearTimeout(timer);
   }, [storyFeedback]);
 
-  const triggerBlobDownload = (blob: Blob, fileName: string) => {
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = fileName;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    window.setTimeout(() => URL.revokeObjectURL(url), 3000);
-  };
-
   const handleShareStory = async (
     slide: StoryReelSlide,
     slideIndex: number,
@@ -344,7 +334,7 @@ export const ZiarahStoryReel: React.FC = () => {
         });
         setStoryFeedback('Slide Story 9:16 siap dibagikan ke Instagram Story atau WhatsApp Status.');
       } else {
-        triggerBlobDownload(blob, fileName);
+        await downloadBlobFile(blob, fileName);
         setStoryFeedback(
           'Gambar Story 9:16 berhasil diunduh! Siap langsung diunggah ke Instagram Story atau WhatsApp Status Anda.'
         );

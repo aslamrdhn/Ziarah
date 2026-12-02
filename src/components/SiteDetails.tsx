@@ -1292,7 +1292,7 @@ export const SiteDetails: React.FC<SiteDetailsProps> = React.memo(({
 
                 <div className="absolute bottom-3.5 left-4 right-4 sm:left-6 sm:right-6 z-10 text-white flex items-end justify-between gap-3 pointer-events-none">
                   <div className="min-w-0">
-                    <div className="text-[11px] font-medium uppercase tracking-widest text-emerald-200 mb-1 truncate">
+                    <div className="text-[11px] font-medium uppercase tracking-widest text-slate-300 mb-1 truncate">
                       {site.category} · {site.location.city}, {site.location.province}
                       {site.openingHours ? ` · ${site.openingHours}` : ''}
                     </div>
@@ -1387,7 +1387,7 @@ export const SiteDetails: React.FC<SiteDetailsProps> = React.memo(({
                     <button
                       type="button"
                       onClick={() => jumpToSectionInModal('seksi-karomah-makam')}
-                      className="px-2.5 py-1 rounded-lg bg-slate-50 hover:bg-emerald-50 text-slate-800 hover:text-emerald-800 border border-slate-200 text-[11px] font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+                      className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200/80 text-slate-700 hover:text-slate-900 border border-slate-200/90 text-[11px] font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer"
                     >
                       Kesaksian Karomah ↓
                     </button>
@@ -1395,7 +1395,7 @@ export const SiteDetails: React.FC<SiteDetailsProps> = React.memo(({
                   <button
                     type="button"
                     onClick={() => jumpToSectionInModal('seksi-barokah-doa-makam')}
-                    className="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+                    className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200/80 text-slate-700 hover:text-slate-900 border border-slate-200/90 text-[11px] font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer"
                   >
                     Barokah &amp; Doa ↓
                   </button>
@@ -1420,8 +1420,8 @@ export const SiteDetails: React.FC<SiteDetailsProps> = React.memo(({
                     disabled={readingFontSize === 'xl'}
                     className={`px-2.5 py-1 rounded-lg border text-xs font-bold inline-flex items-center gap-1 cursor-pointer ${
                       readingFontSize !== 'base'
-                        ? 'bg-emerald-700 text-white border-emerald-700'
-                        : 'bg-slate-50 border-slate-200 text-emerald-800 hover:bg-emerald-50'
+                        ? 'bg-slate-800 text-white border-slate-800'
+                        : 'bg-slate-100 border-slate-200/90 text-slate-700 hover:bg-slate-200/80'
                     } disabled:opacity-40`}
                     title="Perbesar Ukuran Huruf (A+)"
                   >
@@ -1442,7 +1442,7 @@ export const SiteDetails: React.FC<SiteDetailsProps> = React.memo(({
                     {/* Babak I — Jejak Kehidupan & Perjuangan */}
                     <header className="mb-6 pb-5 border-b border-slate-200">
                       <div className="flex items-center justify-between gap-2 mb-1.5">
-                        <span className="text-[11px] font-medium uppercase tracking-widest text-emerald-800">
+                        <span className="text-[11px] font-medium uppercase tracking-widest text-slate-600">
                           {site.era || 'Khazanah Sejarah Waliyullah'}
                         </span>
                         <button
@@ -1479,8 +1479,8 @@ export const SiteDetails: React.FC<SiteDetailsProps> = React.memo(({
                             : 0;
                           if (activeRefUrlCount <= 0) return null;
                           return (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 text-[11px] font-semibold">
-                              <ShieldCheck className="w-3.5 h-3.5 shrink-0 text-emerald-700" strokeWidth={1.75} />
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200/90 text-[11px] font-semibold">
+                              <ShieldCheck className="w-3.5 h-3.5 shrink-0 text-slate-600" strokeWidth={1.75} />
                               <span>Naskah Terverifikasi · {activeRefUrlCount} Rujukan</span>
                             </span>
                           );

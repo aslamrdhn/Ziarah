@@ -164,6 +164,8 @@
         },
         "whatsappConfirmNumber": { "type": "string", "maxLength": 32 },
         "whatsappMessageTemplate": { "type": "string", "maxLength": 1000 },
+        "whatsappChannelUrl": { "type": "string", "maxLength": 300 },
+        "curatorIntroNote": { "type": "string", "maxLength": 600 },
         "customDomain": { "type": "string", "maxLength": 120 },
         "programs": {
           "type": "array",
