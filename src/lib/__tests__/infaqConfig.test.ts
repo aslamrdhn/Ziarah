@@ -10,8 +10,12 @@ import {
   buildWhatsappConfirmUrl,
 } from '../infaqConfig';
 import {
+  DEFAULT_GTM_ID,
+  getGoogleTagScriptUrl,
   shouldEnableClarity,
   initDeferredClarity,
+  shouldEnableGoogleTag,
+  initDeferredGoogleTag,
 } from '../analytics';
 import {
   MIN_DONATION_AMOUNT,
@@ -239,5 +243,72 @@ describe('infaqConfig & Locked Tier QRIS Configuration', () => {
     expect(initDeferredClarity({ projectId: '' })).toBe(false);
     expect(initDeferredClarity({ projectId: 'clarity12345', pathname: '/admin' })).toBe(false);
     expect(initDeferredClarity({ projectId: 'clarity12345', isTestEnv: true })).toBe(false);
+  });
+
+  it('verifies deferred Google Tag defaults to GTM-NZXLXNKT, validates IDs, and blocks /admin, localhost, and test envs', () => {
+    expect(DEFAULT_GTM_ID).toBe('GTM-NZXLXNKT');
+    expect(getGoogleTagScriptUrl('GTM-NZXLXNKT')).toBe(
+      'https://www.googletagmanager.com/gtm.js?id=GTM-NZXLXNKT'
+    );
+    expect(getGoogleTagScriptUrl('G-ABCDE12345')).toBe(
+      'https://www.googletagmanager.com/gtag/js?id=G-ABCDE12345'
+    );
+
+    expect(
+      shouldEnableGoogleTag({
+        pathname: '/',
+        hostname: 'ziarahnusantara.my.id',
+        isTestEnv: false,
+      })
+    ).toEqual({ enabled: true, tagId: 'GTM-NZXLXNKT' });
+
+    expect(
+      shouldEnableGoogleTag({
+        tagId: '',
+        pathname: '/',
+        hostname: 'ziarahnusantara.my.id',
+        isTestEnv: false,
+      }).enabled
+    ).toBe(false);
+
+    expect(
+      shouldEnableGoogleTag({
+        tagId: 'invalid<script>',
+        pathname: '/',
+        hostname: 'ziarahnusantara.my.id',
+        isTestEnv: false,
+      }).enabled
+    ).toBe(false);
+
+    expect(
+      shouldEnableGoogleTag({
+        tagId: 'GTM-NZXLXNKT',
+        pathname: '/admin',
+        hostname: 'ziarahnusantara.my.id',
+        isTestEnv: false,
+      }).enabled
+    ).toBe(false);
+
+    expect(
+      shouldEnableGoogleTag({
+        tagId: 'GTM-NZXLXNKT',
+        pathname: '/kurator-admin',
+        hostname: 'ziarahnusantara.my.id',
+        isTestEnv: false,
+      }).enabled
+    ).toBe(false);
+
+    expect(
+      shouldEnableGoogleTag({
+        tagId: 'GTM-NZXLXNKT',
+        pathname: '/',
+        hostname: 'localhost',
+        isTestEnv: false,
+      }).enabled
+    ).toBe(false);
+
+    expect(initDeferredGoogleTag({ tagId: '' })).toBe(false);
+    expect(initDeferredGoogleTag({ tagId: 'GTM-NZXLXNKT', pathname: '/admin' })).toBe(false);
+    expect(initDeferredGoogleTag({ tagId: 'GTM-NZXLXNKT', isTestEnv: true })).toBe(false);
   });
 });
