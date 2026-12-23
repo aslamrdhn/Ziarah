@@ -36,6 +36,7 @@ import { Link } from 'react-router-dom';
 import { ziarahSites as localSites, ZiarahSite } from '../data/sites';
 import { DEFAULT_INFAQ_PROGRAMS, InfaqProgramItem } from './InfaqDigital';
 import { DEFAULT_RUBRIK_GATE_SETTINGS, RubrikGateSettings, RubrikItem } from './RubrikKisah';
+import { CURATED_RUBRIK_ENTRIES } from '../data/curatedRubrik';
 import { CuratedDoaItem } from './KumpulanDoa';
 import { useSites, CLOUD_SITES_CACHE_KEY } from '../context/SiteContext';
 import { auth, db, googleProvider, handleFirestoreError, OperationType, isUserAdmin, ensureAdminUidRegistered } from '../lib/firebase';
@@ -1226,6 +1227,7 @@ export const AdminKurator: React.FC = () => {
 
   const getDefaultBuiltInRubrikArticles = (): RubrikItem[] => {
     const list: RubrikItem[] = [
+      ...CURATED_RUBRIK_ENTRIES,
       {
         id: 'rubrik-wali-songo-strategy',
         siteId: 'wali-7',

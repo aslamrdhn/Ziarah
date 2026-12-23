@@ -42,18 +42,31 @@ import {
 import { sanitizePlainText, sanitizeDonationAmount } from '../lib/sanitize';
 import { useSiteCopy, ADMIN_WHATSAPP_NUMBER } from '../lib/siteCopy';
 import { renderFormattedText, stripMarkdownAsterisks } from '../lib/formatText';
+import { StoryShareCardButton } from '../components/StoryShareCardButton';
+import {
+  CURATED_RUBRIK_ENTRIES,
+  type RubrikItem,
+  type RubrikVerificationLevel,
+} from '../data/curatedRubrik';
 
-export interface RubrikItem {
-  id: string;
-  siteId: string;
-  siteName: string;
-  location: string;
-  category: 'Manuskrip' | 'Kisah Rahasia' | 'Hikmah & Karomah';
-  title: string;
-  content: string;
-  source: string;
-  readTime: string;
-}
+export type { RubrikItem, RubrikVerificationLevel };
+
+const getVerificationLabel = (level?: RubrikVerificationLevel): string | null => {
+  if (level === 'fakta_sejarah') return 'Fakta Sejarah';
+  if (level === 'riwayat_tutur') return 'Riwayat Tutur';
+  if (level === 'doa_bersumber') return 'Doa Bersumber';
+  return null;
+};
+
+const isSafeHttpUrl = (url?: string): url is string => {
+  if (!url) return false;
+  return /^https?:\/\//i.test(url.trim());
+};
+
+const isNumberedSectionHeading = (block: string): boolean => {
+  const trimmed = block.trim();
+  return /^\d+\.\s+.+$/.test(trimmed) && trimmed.length <= 100;
+};
 
 export interface RubrikGateSettings {
   lockEnabled: boolean;
@@ -325,7 +338,8 @@ export const RubrikKisah: React.FC<RubrikKisahProps> = ({
   const articles: RubrikItem[] = useMemo(() => {
     const rawList: RubrikItem[] = [
       ...(gateSettings.customArticles || []),
-      ...approvedCommunityRubrik
+      ...approvedCommunityRubrik,
+      ...CURATED_RUBRIK_ENTRIES
     ];
 
     // Add highlighted historical editorial entries near the top so they serve as compelling samples
@@ -721,12 +735,20 @@ export const RubrikKisah: React.FC<RubrikKisahProps> = ({
             {displayedArticles.map((article, idx) => {
               const isSaved = savedArticles.includes(article.id);
               const isUnlocked = checkIsArticleUnlocked(article, idx);
-              const cleanContent = article.content.replace(/<!--more-->/g, ' ').replace(/\n+/g, ' ').trim();
-              const rawBeforeMore = article.content.includes('<!--more-->')
-                ? article.content.split('<!--more-->')[0].replace(/\n+/g, ' ').trim()
+              const withoutLeadingHeading = article.content
+                .replace(/^\d+\.\s+[^\n]+\n+/g, '')
+                .trim();
+              const cleanContent = withoutLeadingHeading
+                .replace(/<!--more-->/g, ' ')
+                .replace(/\n\d+\.\s+[^\n]+\n+/g, ' ')
+                .replace(/\n+/g, ' ')
+                .trim();
+              const rawBeforeMore = withoutLeadingHeading.includes('<!--more-->')
+                ? withoutLeadingHeading.split('<!--more-->')[0].replace(/\n+/g, ' ').trim()
                 : cleanContent.slice(0, 170);
               const firstSentenceMatch = cleanContent.match(/^[^.!?]+[.!?]+/);
               const openingHookSentence = firstSentenceMatch ? firstSentenceMatch[0].trim() : rawBeforeMore;
+              const verificationLabel = getVerificationLabel(article.verificationLevel);
               const readableTimeLabel = article.readTime.includes('menit')
                 ? article.readTime
                 : article.readTime.replace('mnt', 'menit baca');
@@ -745,9 +767,16 @@ export const RubrikKisah: React.FC<RubrikKisahProps> = ({
                 >
                   <div>
                     <div className="flex items-center justify-between mb-2.5 gap-2">
-                      <span className="text-[11px] font-semibold uppercase tracking-wider text-emerald-800">
-                        {article.category}
-                      </span>
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="text-[11px] font-semibold uppercase tracking-wider text-emerald-800 shrink-0">
+                          {article.category}
+                        </span>
+                        {verificationLabel && (
+                          <span className="text-[10px] font-medium uppercase tracking-wider text-slate-500 truncate">
+                            · {verificationLabel}
+                          </span>
+                        )}
+                      </div>
                       <div className="flex items-center text-slate-400 space-x-2 shrink-0">
                         <span className="flex items-center text-[11px] font-medium text-slate-500">
                           <Clock className="w-3 h-3 mr-1" strokeWidth={1.75} /> {readableTimeLabel}
@@ -985,6 +1014,19 @@ export const RubrikKisah: React.FC<RubrikKisahProps> = ({
                       >
                         Baca Naskah Lengkap Sekarang →
                       </button>
+                      <StoryShareCardButton
+                        variantStyle="secondary"
+                        buttonLabel="Bagikan Kartu Karomah ke IG / WA Story"
+                        className="rounded-2xl"
+                        payload={{
+                          variant: 'karomah',
+                          title: unlockModalArticle.title,
+                          subtitle: `${unlockModalArticle.siteName} · ${unlockModalArticle.location}`,
+                          excerpt: unlockModalArticle.content,
+                          sourceLabel: unlockModalArticle.source,
+                          pagePath: `/situs/${unlockModalArticle.siteId}`,
+                        }}
+                      />
                       <a
                         href={waUnlockUrl}
                         target="_blank"
@@ -1207,8 +1249,16 @@ export const RubrikKisah: React.FC<RubrikKisahProps> = ({
               {/* Header Modal */}
               <div className="px-6 sm:px-10 py-5 border-b border-stone-200/80 bg-white flex items-start justify-between gap-4 shrink-0">
                 <div>
-                  <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-widest text-emerald-800 mb-1.5">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] font-semibold uppercase tracking-widest text-emerald-800 mb-1.5">
                     <span>{activeStoryModal.category}</span>
+                    {getVerificationLabel(activeStoryModal.verificationLevel) && (
+                      <>
+                        <span>·</span>
+                        <span className="text-stone-600">
+                          {getVerificationLabel(activeStoryModal.verificationLevel)}
+                        </span>
+                      </>
+                    )}
                     <span>·</span>
                     <span>
                       {activeStoryModal.readTime.includes('menit')
@@ -1285,21 +1335,37 @@ export const RubrikKisah: React.FC<RubrikKisahProps> = ({
 
                     const openingParas = splitParagraphs(parts[0] || '');
                     const continuationParas = parts.length > 1 ? splitParagraphs(parts.slice(1).join('\n\n')) : [];
+                    const firstProseIdx = openingParas.findIndex((p) => !isNumberedSectionHeading(p));
+                    const safePrimaryUrl = isSafeHttpUrl(activeStoryModal.sourceUrl)
+                      ? activeStoryModal.sourceUrl.trim()
+                      : null;
+                    const safeAdditionalUrls = (activeStoryModal.additionalSources || []).filter(isSafeHttpUrl);
 
                     return (
                       <div className="space-y-5">
-                        {openingParas.map((para, pIdx) => (
-                          <p
-                            key={`open-${pIdx}`}
-                            className={
-                              pIdx === 0
-                                ? `font-serif ${readerParagraphFontClass} text-stone-900 first-letter:text-5xl first-letter:font-serif first-letter:font-bold first-letter:text-emerald-900 first-letter:float-left first-letter:mr-3 first-letter:leading-none`
-                                : `${readerParagraphFontClass} text-stone-800`
-                            }
-                          >
-                            {renderFormattedText(para)}
-                          </p>
-                        ))}
+                        {openingParas.map((para, pIdx) =>
+                          isNumberedSectionHeading(para) ? (
+                            <h4
+                              key={`head-${pIdx}`}
+                              className={`font-serif text-lg sm:text-xl font-bold text-stone-900 leading-snug ${
+                                pIdx === 0 ? 'pt-0' : 'pt-4 border-t border-stone-200/70'
+                              }`}
+                            >
+                              {renderFormattedText(para)}
+                            </h4>
+                          ) : (
+                            <p
+                              key={`open-${pIdx}`}
+                              className={
+                                pIdx === firstProseIdx
+                                  ? `font-serif ${readerParagraphFontClass} text-stone-900 first-letter:text-5xl first-letter:font-serif first-letter:font-bold first-letter:text-emerald-900 first-letter:float-left first-letter:mr-3 first-letter:leading-none`
+                                  : `${readerParagraphFontClass} text-stone-800`
+                              }
+                            >
+                              {renderFormattedText(para)}
+                            </p>
+                          )
+                        )}
 
                         {continuationParas.length > 0 && (
                           <>
@@ -1316,31 +1382,83 @@ export const RubrikKisah: React.FC<RubrikKisahProps> = ({
                             ))}
                           </>
                         )}
+
+                        <div className="pt-6 border-t border-stone-200/70 text-xs text-stone-500 space-y-2.5">
+                          <p>
+                            <span className="font-semibold text-stone-700">Rujukan &amp; Sumber:</span>{' '}
+                            {activeStoryModal.source}
+                          </p>
+                          {(safePrimaryUrl || safeAdditionalUrls.length > 0) && (
+                            <div className="flex flex-wrap gap-x-4 gap-y-1.5">
+                              {safePrimaryUrl && (
+                                <a
+                                  href={safePrimaryUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 text-emerald-800 hover:text-emerald-950 underline underline-offset-4 break-all"
+                                >
+                                  Rujukan Utama
+                                  <ExternalLink className="w-3 h-3 shrink-0" />
+                                </a>
+                              )}
+                              {safeAdditionalUrls.map((url, uIdx) => (
+                                <a
+                                  key={`src-${uIdx}`}
+                                  href={url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 text-stone-600 hover:text-emerald-900 underline underline-offset-4 break-all"
+                                >
+                                  Sumber #{uIdx + 2}
+                                  <ExternalLink className="w-3 h-3 shrink-0" />
+                                </a>
+                              ))}
+                            </div>
+                          )}
+                          {activeStoryModal.factCheckNotes && (
+                            <details className="rounded-xl bg-stone-100/80 border border-stone-200/80 px-4 py-2.5">
+                              <summary className="cursor-pointer font-semibold text-stone-700 select-none">
+                                Catatan Verifikasi &amp; Perbedaan Sumber
+                              </summary>
+                              <p className="mt-2 leading-relaxed text-stone-600">
+                                {activeStoryModal.factCheckNotes}
+                              </p>
+                            </details>
+                          )}
+                          <p className="italic text-stone-500">
+                            Dikurasi dengan prinsip kejujuran sejarah, memisahkan dokumentasi berujukan dari riwayat tutur lisan masyarakat.
+                          </p>
+                        </div>
                       </div>
                     );
                   })()}
-
-                  <div className="pt-6 border-t border-stone-200/70 text-xs text-stone-500 space-y-1.5">
-                    <p>
-                      <span className="font-semibold text-stone-700">Rujukan &amp; Sumber:</span> {activeStoryModal.source}
-                    </p>
-                    <p className="italic text-stone-500">
-                      Dikurasi dari tradisi manuskrip babad dan riwayat lisan peziarah Nusantara sebagai bahan keteladanan spiritual.
-                    </p>
-                  </div>
                 </article>
               </div>
 
               {/* Footer Modal */}
-              <div className="px-6 sm:px-10 py-4 border-t border-stone-200/80 bg-white flex items-center justify-between shrink-0">
-                <Link
-                  to={`/situs/${activeStoryModal.siteId}`}
-                  onClick={() => setActiveStoryModal(null)}
-                  className="text-xs sm:text-sm font-medium text-emerald-800 hover:text-emerald-950 underline underline-offset-4 inline-flex items-center"
-                >
-                  Buka Profil &amp; Peta Makam
-                  <ExternalLink className="w-3.5 h-3.5 ml-1.5" />
-                </Link>
+              <div className="px-6 sm:px-10 py-4 border-t border-stone-200/80 bg-white flex flex-wrap items-center justify-between gap-2.5 shrink-0">
+                <div className="flex flex-wrap items-center gap-3">
+                  <Link
+                    to={`/situs/${activeStoryModal.siteId}`}
+                    onClick={() => setActiveStoryModal(null)}
+                    className="text-xs sm:text-sm font-medium text-emerald-800 hover:text-emerald-950 underline underline-offset-4 inline-flex items-center"
+                  >
+                    Buka Profil &amp; Peta Makam
+                    <ExternalLink className="w-3.5 h-3.5 ml-1.5" />
+                  </Link>
+                  <StoryShareCardButton
+                    variantStyle="compact"
+                    buttonLabel="Share IG / WA Story"
+                    payload={{
+                      variant: 'karomah',
+                      title: activeStoryModal.title,
+                      subtitle: `${activeStoryModal.siteName} · ${activeStoryModal.location}`,
+                      excerpt: activeStoryModal.content,
+                      sourceLabel: activeStoryModal.source,
+                      pagePath: `/situs/${activeStoryModal.siteId}`,
+                    }}
+                  />
+                </div>
                 <button
                   type="button"
                   onClick={() => setActiveStoryModal(null)}

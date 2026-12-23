@@ -5,6 +5,7 @@ import { ZiarahSite, getSourceClassificationLabel } from '../data/sites';
 import { X, MapPin, Navigation, Clock, Heart, BookOpen, Bookmark, BookmarkCheck, QrCode, Send, ScrollText, Trash2, Loader2, Calendar, ShieldCheck, Type, Map as MapIcon, Lock, Printer, RotateCcw, Download, Share2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { TransactionModal } from './TransactionModal';
+import { StoryShareCardButton } from './StoryShareCardButton';
 import { auth, db, handleFirestoreError, OperationType, isUserAdmin, checkAndRecordSubmissionCooldown } from '../lib/firebase';
 import { collection, query, where, getDocs, doc, setDoc, deleteDoc, serverTimestamp } from 'firebase/firestore';
 import { useVerifiedDonationUnlock, useVerifiedBarokahUnlock } from '../lib/transferProof';
@@ -696,6 +697,19 @@ export const SiteDetails: React.FC<SiteDetailsProps> = React.memo(({
                   <Printer className="w-3.5 h-3.5 text-emerald-800" strokeWidth={1.75} />
                   <span>Cetak / Simpan PDF</span>
                 </button>
+                <StoryShareCardButton
+                  variantStyle="compact"
+                  buttonLabel="Share IG / WA Story"
+                  payload={{
+                    variant: 'barokah_doa',
+                    title: safeSiteName,
+                    subtitle: [site.location?.city, site.location?.province]
+                      .filter(Boolean)
+                      .join(', '),
+                    sourceLabel: 'Panduan Munajat & Doa Ziarah',
+                    pagePath: `/situs/${getSiteSlug(site)}`,
+                  }}
+                />
               </div>
             </div>
             <h4 className="font-serif text-lg sm:text-xl text-slate-900">
@@ -1593,14 +1607,31 @@ export const SiteDetails: React.FC<SiteDetailsProps> = React.memo(({
                                         {renderFormattedText(para)}
                                       </p>
                                     ))}
-                                    <div className="pt-1">
+                                    <div className="pt-2 flex flex-wrap items-center gap-3">
+                                      <StoryShareCardButton
+                                        variantStyle="compact"
+                                        buttonLabel="Share IG / WA Story"
+                                        payload={{
+                                          variant: 'karomah',
+                                          title: safeSiteName,
+                                          subtitle: [site.location?.city, site.location?.province]
+                                            .filter(Boolean)
+                                            .join(', '),
+                                          excerpt: item,
+                                          sourceLabel:
+                                            Array.isArray(site.references) && site.references[0]
+                                              ? site.references[0]
+                                              : undefined,
+                                          pagePath: `/situs/${getSiteSlug(site)}`,
+                                        }}
+                                      />
                                       <a
                                         href={waShareUrl}
                                         target="_blank"
                                         rel="noopener noreferrer"
                                         className="text-xs text-slate-600 hover:text-slate-900 underline underline-offset-4"
                                       >
-                                        Bagikan cuplikan kisah ini via WhatsApp
+                                        Bagikan cuplikan teks via WhatsApp
                                       </a>
                                     </div>
                                   </div>

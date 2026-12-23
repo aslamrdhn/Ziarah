@@ -15,6 +15,8 @@ import { motion } from 'motion/react';
 import type { ZiarahSite } from '../data/sites';
 import { TOTAL_SITES_COUNT } from '../data/initialSites';
 import { Link } from 'react-router-dom';
+import { StoryShareCardButton } from './StoryShareCardButton';
+import { getSiteSlug } from '../lib/siteSlugs';
 import {
   auth,
   db,
@@ -477,6 +479,32 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                 >
                   Selesai &amp; Baca Sekarang →
                 </button>
+                {(type === 'untold' || type === 'barokah_doa') && (
+                  <StoryShareCardButton
+                    variantStyle="secondary"
+                    buttonLabel={
+                      type === 'barokah_doa'
+                        ? 'Bagikan Kartu Barokah Doa ke IG / WA Story'
+                        : 'Bagikan Kartu Karomah ke IG / WA Story'
+                    }
+                    payload={{
+                      variant: type === 'barokah_doa' ? 'barokah_doa' : 'karomah',
+                      title: site.name || site.title,
+                      subtitle: [site.location?.city, site.location?.province]
+                        .filter(Boolean)
+                        .join(', '),
+                      excerpt:
+                        type === 'barokah_doa'
+                          ? undefined
+                          : site.karomah?.[0] || site.untoldStory || site.description,
+                      sourceLabel:
+                        Array.isArray(site.references) && site.references[0]
+                          ? site.references[0]
+                          : undefined,
+                      pagePath: `/situs/${getSiteSlug(site)}`,
+                    }}
+                  />
+                )}
                 {waSuccessUrl && (
                   <a
                     href={waSuccessUrl}
